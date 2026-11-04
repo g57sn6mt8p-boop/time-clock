@@ -66,7 +66,7 @@
       color: #6b7280;
       text-transform: uppercase;
     }
-    select {
+    select, input[type="text"] {
       width: 100%;
       padding: 0.5rem;
       border: 1px solid #d1d5db;
@@ -74,6 +74,8 @@
       font-size: 0.85rem;
       margin-top: 0.25rem;
       background: white;
+      box-sizing: border-box;
+      font-family: inherit;
     }
     .btn-group {
       display: flex;
@@ -183,12 +185,26 @@
       width: 280px;
       text-align: center;
     }
-    .gate-box input {
+    .gate-box input[type="password"] {
       text-align: center;
       font-size: 1.5rem;
       letter-spacing: 0.25em;
       padding: 0.5rem;
       margin: 1rem 0 0.5rem 0;
+    }
+    .kiosk-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      margin-top: 1rem;
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+    .kiosk-toggle-row input {
+      width: auto;
+      margin: 0;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -201,6 +217,11 @@
       <input type="password" id="gate-input" placeholder="••••" autofocus inputmode="numeric" onkeydown="if(event.key==='Enter') loginWithPin()">
       <button onclick="loginWithPin()" id="btn-login" class="btn-submit-manual">Sign In</button>
       <div id="gate-error" style="color: #ef4444; font-size: 0.8rem; margin-top: 0.5rem; min-height: 1.2em;"></div>
+      
+      <div class="kiosk-toggle-row">
+        <input type="checkbox" id="kiosk-mode" onchange="toggleKioskPreference(this.checked)">
+        <label for="kiosk-mode">Shared Tablet / Kiosk Mode</label>
+      </div>
     </div>
   </div>
 
@@ -232,7 +253,7 @@
       <button class="btn-manual-toggle" onclick="toggleManual()">+ Manual / Missed Punch</button>
     </div>
 
-    <!-- Manual Entry Section -->
+    <!-- Manual Entry Section with Optional Note Field -->
     <div class="manual-panel" id="manual-panel">
       <div class="form-group">
         <label for="manual-date">Date</label>
@@ -258,6 +279,10 @@
           <option value="60">60 Minutes</option>
         </select>
       </div>
+      <div class="form-group">
+        <label for="manual-note">Reason / Note (Optional)</label>
+        <input type="text" id="manual-note" placeholder="e.g. Train delay, Covered evening class">
+      </div>
       <button class="btn-submit-manual" id="btn-manual" onclick="submitManual()">Log Entry</button>
     </div>
     
@@ -268,11 +293,19 @@
   </div>
 
   <script>
-    // Master Web App URL
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzFjoHnDUGTPVKLvyTxxNPAFgtE5FRyY_oN_yZkOul57Pvw8EBvoruwSPV5jIMzG-jP/exec";
 
     const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
     let inactivityTimer = null;
+    let kioskCountdownTimer = null;
+
+    let isKioskMode = localStorage.getItem('emp_kiosk_mode') === 'true';
+    document.getElementById('kiosk-mode').checked = isKioskMode;
+
+    function toggleKioskPreference(checked) {
+      isKioskMode = checked;
+      localStorage.setItem('emp_kiosk_mode', checked);
+    }
 
     let currentPin = localStorage.getItem('emp_pin') || '';
     let currentName = localStorage.getItem('emp_name') || '';
@@ -300,6 +333,22 @@
       ['click', 'touchstart', 'keydown', 'mousemove', 'scroll'].forEach(evt => {
         window.addEventListener(evt, resetInactivity, { passive: true });
       });
+    }
+
+    function triggerKioskAutoReset() {
+      if (!isKioskMode) return;
+      let secondsLeft = 5;
+      const statusEl = document.getElementById('status');
+      clearInterval(kioskCountdownTimer);
+      kioskCountdownTimer = setInterval(() => {
+        secondsLeft--;
+        if (secondsLeft > 0) {
+          statusEl.textContent += ` [Kiosk: Resetting in ${secondsLeft}s]`;
+        } else {
+          clearInterval(kioskCountdownTimer);
+          logout('Next employee may sign in.');
+        }
+      }, 1000);
     }
 
     async function loginWithPin() {
@@ -379,6 +428,7 @@
 
     function logout(reason = '') {
       clearTimeout(inactivityTimer);
+      clearInterval(kioskCountdownTimer);
       localStorage.removeItem('emp_pin');
       localStorage.removeItem('emp_name');
       localStorage.removeItem('emp_last_active');
@@ -451,6 +501,7 @@
           statusEl.textContent = `✓ ${action} logged at ${timeStr}`;
           applyState(result.isClockedIn, result.clockedInTime);
           document.getElementById('shift-break').value = "0";
+          triggerKioskAutoReset();
         } else {
           statusEl.style.color = "#ef4444";
           statusEl.textContent = `Error: ${result.message}`;
@@ -471,6 +522,7 @@
       const inVal = document.getElementById('manual-in').value;
       const outVal = document.getElementById('manual-out').value;
       const breakMin = document.getElementById('manual-break').value;
+      const noteVal = document.getElementById('manual-note').value.trim();
 
       if (!dateVal || (!inVal && !outVal)) {
         statusEl.style.color = "#ef4444";
@@ -489,7 +541,8 @@
         dayOfWeek: dayOfWeekStr,
         punchIn: inVal || "",
         punchOut: outVal || "",
-        breakMinutes: breakMin
+        breakMinutes: breakMin,
+        note: noteVal
       };
 
       btnManual.disabled = true;
@@ -510,8 +563,10 @@
           document.getElementById('manual-in').value = "";
           document.getElementById('manual-out').value = "";
           document.getElementById('manual-break').value = "0";
+          document.getElementById('manual-note').value = "";
           toggleManual();
           applyState(result.isClockedIn, result.clockedInTime);
+          triggerKioskAutoReset();
         } else {
           statusEl.style.color = "#ef4444";
           statusEl.textContent = `Error: ${result.message}`;
@@ -526,4 +581,3 @@
   </script>
 </body>
 </html>
-
