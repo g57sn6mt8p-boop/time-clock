@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EC Time Clock — Manager Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --green: #10b981; --red: #ef4444; --amber: #f59e0b; --blue: #3b82f6; --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 1180px; margin-inline: auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.88rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    input, button { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.95rem; }
+    button { border: none; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--blue); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .sheet-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .sheet-tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px 8px 0 0; white-space: nowrap; }
+    .sheet-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge-open { background: rgba(245,158,11,0.2); color: var(--amber); padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .alert-box { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.9rem; }
+    .hidden { display: none !important; }
+
+    /* 40-Hour Weekly Progress Bar */
+    .prog-wrap { min-width: 190px; max-width: 260px; }
+    .prog-meta { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 5px; color: var(--muted); }
+    .prog-meta strong { color: var(--text); font-weight: 600; }
+    .prog-track { width: 100%; height: 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+    .fill-normal { background: var(--blue); }
+    .fill-warn { background: var(--amber); }
+    .fill-over { background: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>English Corner — Manager Timesheet Database</h1>
+      <div class="sub" id="clockDisplay">Loading JST...</div>
+    </div>
+    <div id="headerActions" class="hidden" style="display:flex; gap:8px;">
+      <button class="btn-ghost" onclick="loadPortal()">Refresh Data</button>
+      <button class="btn-ghost" onclick="exportCsv()">Export CSV</button>
+      <button class="btn-ghost" onclick="logout()">Lock</button>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="card" id="loginCard" style="max-width:400px; margin: 40px auto;">
+    <strong>Manager / Admin PIN</strong>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="Enter PIN" style="flex:1;" />
+      <button class="btn-primary" onclick="unlock()">Open</button>
+    </div>
+    <div id="loginMsg" class="sub" style="color:#f87171; margin-top:8px;"></div>
+  </div>
+
+  <!-- PORTAL -->
+  <div id="portalArea" class="hidden">
+    <div id="openShiftAlert" class="alert-box hidden"></div>
+
+    <!-- SPREADSHEET-STYLE TABS -->
+    <div class="sheet-tabs" id="sheetTabs"></div>
+
+    <!-- OVERVIEW TAB -->
+    <div class="card" id="overviewPanel">
+      <strong style="font-size:1.05rem;">Team Payroll Summary (JST)</strong>
+      <div style="overflow-x:auto; margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Current Week</th>
+              <th>40h Weekly Target</th>
+              <th>Previous Week</th>
+              <th>Month to Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="payrollTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- INDIVIDUAL EMPLOYEE SHEET TAB -->
+    <div class="card hidden" id="employeePanel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:14px;">
+        <div>
+          <strong id="sheetEmpName" style="font-size:1.15rem;"></strong>
+          <div class="sub" id="sheetEmpEmail"></div>
+        </div>
+        <div id="sheetEmpProgress" style="min-width:240px; flex:1; max-width:320px;"></div>
+        <span class="sub" id="sheetShiftCount"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Day</th>
+              <th>Clock In</th>
+              <th>Clock Out</th>
+              <th>Break</th>
+              <th>Net Duration</th>
+              <th>Notes / Audit</th>
+            </tr>
+          </thead>
+          <tbody id="employeeShiftsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://dzsqigdnjvcblfslarxt.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_SZQPk5vgO3HKvr82lGTjVg_GzpzxiVR";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const WEEKLY_TARGET_HOURS = 40;
+
+    let managerPin = null;
+    let portalData = { payroll: [], employees: [] };
+
+    setInterval(() => {
+      document.getElementById("clockDisplay").textContent =
+        new Date().toLocaleString("en-JP", { timeZone: "Asia/Tokyo", weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " JST";
+    }, 1000);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = sessionStorage.getItem("ec_mgr_pin");
+      if (saved) {
+        document.getElementById("pinInput").value = saved;
+        unlock();
+      }
+    });
+
+    function parseDurationToHours(str) {
+      if (!str || typeof str !== "string") return 0;
+      const parts = str.trim().split(":").map(Number);
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        return parts[0] + (parts[1] / 60) + ((parts[2] || 0) / 3600);
+      }
+      const num = parseFloat(str);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function renderProgressBar(durationStr) {
+      const hours = parseDurationToHours(durationStr);
+      const pct = (hours / WEEKLY_TARGET_HOURS) * 100;
+      const clampedPct = Math.min(pct, 100).toFixed(1);
+
+      let fillClass = "fill-normal";
+      let statusLabel = `${Math.round(pct)}%`;
+
+      if (hours > WEEKLY_TARGET_HOURS) {
+        fillClass = "fill-over";
+        statusLabel = `+${(hours - WEEKLY_TARGET_HOURS).toFixed(1)}h OT`;
+      } else if (hours >= 32) {
+        fillClass = "fill-warn";
+        statusLabel = `${(WEEKLY_TARGET_HOURS - hours).toFixed(1)}h left`;
+      }
+
+      return `
+        <div class="prog-wrap">
+          <div class="prog-meta">
+            <span><strong>${hours.toFixed(1)}h</strong> / 40h</span>
+            <span>${statusLabel}</span>
+          </div>
+          <div class="prog-track">
+            <div class="prog-fill ${fillClass}" style="width: ${clampedPct}%;"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function unlock() {
+      const pin = document.getElementById("pinInput").value.trim();
+      if (!pin) return;
+      managerPin = pin;
+      await loadPortal();
+    }
+
+    async function loadPortal() {
+      const { data, error } = await db.rpc("get_manager_portal_data", { p_pin: managerPin });
+      if (error || !data?.ok) {
+        document.getElementById("loginMsg").textContent = error?.message || data?.error || "Access denied.";
+        return;
+      }
+
+      sessionStorage.setItem("ec_mgr_pin", managerPin);
+      portalData = data;
+
+      document.getElementById("loginCard").classList.add("hidden");
+      document.getElementById("portalArea").classList.remove("hidden");
+      document.getElementById("headerActions").classList.remove("hidden");
+
+      renderTabs();
+      renderOverview();
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById("sheetTabs");
+      const empTabs = portalData.employees.map((e, idx) =>
+        `<button class="sheet-tab" id="tab_emp_${idx}" onclick="selectTab(${idx})">${e.full_name}</button>`
+      ).join("");
+
+      tabsEl.innerHTML =
+        `<button class="sheet-tab active" id="tab_overview" onclick="selectTab('overview')">Overview (All Staff)</button>` +
+        empTabs;
+    }
+
+    function selectTab(key) {
+      document.querySelectorAll(".sheet-tab").forEach(b => b.classList.remove("active"));
+      if (key === "overview") {
+        document.getElementById("tab_overview").classList.add("active");
+        document.getElementById("overviewPanel").classList.remove("hidden");
+        document.getElementById("employeePanel").classList.add("hidden");
+      } else {
+        document.getElementById("tab_emp_" + key).classList.add("active");
+        document.getElementById("overviewPanel").classList.add("hidden");
+        document.getElementById("employeePanel").classList.remove("hidden");
+        renderEmployeeSheet(portalData.employees[key]);
+      }
+    }
+
+    function renderOverview() {
+      const openEmployees = [];
+      portalData.employees.forEach(emp => {
+        const open = (emp.shifts || []).find(s => s.is_active_shift);
+        if (open) openEmployees.push(`${emp.full_name} (since ${open.shift_date} ${open.punch_in_time})`);
+      });
+
+      const alertBox = document.getElementById("openShiftAlert");
+      if (openEmployees.length) {
+        alertBox.textContent = "Currently Clocked In / Unclosed Shifts: " + openEmployees.join(" · ");
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+
+      const openSet = new Set(
+        portalData.employees
+          .filter(e => (e.shifts || []).some(s => s.is_active_shift))
+          .map(e => e.full_name)
+      );
+
+      document.getElementById("payrollTableBody").innerHTML = (portalData.payroll || []).map(r => `
+        <tr>
+          <td><strong>${r.employee_name}</strong></td>
+          <td>${r.current_week}</td>
+          <td>${renderProgressBar(r.current_week)}</td>
+          <td>${r.previous_week}</td>
+          <td>${r.month_to_date}</td>
+          <td>${openSet.has(r.employee_name) ? '<span class="badge-open">Clocked In</span>' : '<span class="sub">Clocked Out</span>'}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderEmployeeSheet(emp) {
+      document.getElementById("sheetEmpName").textContent = emp.full_name;
+      document.getElementById("sheetEmpEmail").textContent = emp.email || "No email on file";
+
+      const payrollRow = (portalData.payroll || []).find(r => r.employee_name === emp.full_name);
+      document.getElementById("sheetEmpProgress").innerHTML = renderProgressBar(payrollRow ? payrollRow.current_week : "00:00");
+
+      const shifts = emp.shifts || [];
+      document.getElementById("sheetShiftCount").textContent = shifts.length + " recorded shifts";
+
+      document.getElementById("employeeShiftsBody").innerHTML = shifts.map(s => `
+        <tr>
+          <td><strong>${s.shift_date}</strong></td>
+          <td>${s.day_of_week}</td>
+          <td>${s.punch_in_time}</td>
+          <td>${s.punch_out_time || '<span class="badge-open">Open</span>'}</td>
+          <td>${s.break_minutes} min</td>
+          <td><strong>${s.shift_duration}</strong></td>
+          <td class="sub">${s.note || "—"}</td>
+        </tr>
+      `).join("");
+    }
+
+    function exportCsv() {
+      const lines = ["Employee,Date,Day,Clock In,Clock Out,Break Min,Duration,Note"];
+      portalData.employees.forEach(emp => {
+        (emp.shifts || []).forEach(s => {
+          lines.push([
+            `"${emp.full_name}"`, s.shift_date, s.day_of_week,
+            s.punch_in_time, s.punch_out_time || "OPEN",
+            s.break_minutes, s.shift_duration, `"${(s.note || "").replace(/"/g, '""')}"`
+          ].join(","));
+        });
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `EC_Timesheets_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    function logout() {
+      sessionStorage.removeItem("ec_mgr_pin");
+      managerPin = null;
+      document.getElementById("pinInput").value = "";
+      document.getElementById("portalArea").classList.add("hidden");
+      document.getElementById("headerActions").classList.add("hidden");
+      document.getElementById("loginCard").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>

@@ -1,582 +1,450 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Time Clock</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EC Time Clock</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8;
+      --green: #10b981; --red: #ef4444; --blue: #3b82f6; --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      margin: 0;
-      background-color: #f3f4f6;
+      margin: 0; background: var(--bg); color: var(--text);
+      padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
+      max-width: 520px; margin-inline: auto;
     }
+    h1 { font-size: 1.35rem; margin: 8px 0 4px; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
     .card {
-      background: white;
-      padding: 2.25rem;
-      border-radius: 16px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-      text-align: center;
-      width: 360px;
-      box-sizing: border-box;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px;
     }
-    h1 {
-      margin: 0 0 0.25rem 0;
-      font-size: 1.5rem;
-      color: #1f2937;
+    label { display: block; margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+    input, select, textarea, button {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1rem; margin-top: 6px;
     }
-    .user-greeting {
-      font-size: 0.85rem;
-      color: #4b5563;
-      margin-bottom: 0.5rem;
-      font-weight: 500;
-    }
-    .status-badge {
-      display: inline-block;
-      padding: 0.3rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      margin-bottom: 0.75rem;
-    }
-    .badge-in { background-color: #d1fae5; color: #065f46; }
-    .badge-out { background-color: #f3f4f6; color: #4b5563; }
-    .clock {
-      font-size: 2.25rem;
-      font-weight: 700;
-      color: #111827;
-      margin: 0.5rem 0;
-      font-variant-numeric: tabular-nums;
-    }
-    .date-info {
-      color: #6b7280;
-      margin-bottom: 1.25rem;
-      font-size: 0.95rem;
-    }
-    .break-selection {
-      margin-bottom: 1rem;
-      text-align: left;
-    }
-    .break-selection label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #6b7280;
-      text-transform: uppercase;
-    }
-    select, input[type="text"] {
-      width: 100%;
-      padding: 0.5rem;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      margin-top: 0.25rem;
-      background: white;
-      box-sizing: border-box;
-      font-family: inherit;
-    }
-    .btn-group {
-      display: flex;
-      gap: 0.75rem;
-    }
-    button {
-      flex: 1;
-      padding: 0.85rem;
-      border: none;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity 0.2s, transform 0.1s;
-    }
-    button:active { transform: scale(0.98); }
-    button:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-      transform: none !important;
-    }
-    .btn-in { background-color: #10b981; color: white; }
-    .btn-out { background-color: #ef4444; color: white; }
-    .btn-manual-toggle {
-      background: none;
-      border: none;
-      color: #4b5563;
-      font-size: 0.85rem;
-      font-weight: 500;
-      cursor: pointer;
-      margin-top: 1.25rem;
-      text-decoration: underline;
-      padding: 0;
-    }
-    .btn-logout {
-      background: none;
-      border: none;
-      color: #9ca3af;
-      font-size: 0.75rem;
-      cursor: pointer;
-      margin-top: 1.25rem;
-      padding: 0;
-    }
-    .btn-logout:hover { color: #ef4444; }
-    .manual-panel {
-      display: none;
-      margin-top: 1.25rem;
-      padding-top: 1.25rem;
-      border-top: 1px dashed #e5e7eb;
-      text-align: left;
-    }
-    .manual-panel.show { display: block; }
-    .form-group { margin-bottom: 0.85rem; }
-    .form-group label {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: #4b5563;
-      margin-bottom: 0.25rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .form-row { display: flex; gap: 0.5rem; }
-    input {
-      width: 100%;
-      padding: 0.6rem;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 0.9rem;
-      box-sizing: border-box;
-      font-family: inherit;
-    }
-    input:focus, select:focus {
-      outline: none;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
-    }
-    .btn-submit-manual {
-      width: 100%;
-      background-color: #2563eb;
-      color: white;
-      padding: 0.75rem;
-      border-radius: 6px;
-      font-size: 0.95rem;
-      margin-top: 0.5rem;
-    }
-    #status {
-      margin-top: 1rem;
-      font-size: 0.85rem;
-      min-height: 1.4em;
-      color: #374151;
-    }
-    #gate-overlay {
-      position: fixed;
-      inset: 0;
-      background: #f3f4f6;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 1000;
-    }
-    .gate-box {
-      background: white;
-      padding: 2rem;
-      border-radius: 12px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-      width: 280px;
-      text-align: center;
-    }
-    .gate-box input[type="password"] {
-      text-align: center;
-      font-size: 1.5rem;
-      letter-spacing: 0.25em;
-      padding: 0.5rem;
-      margin: 1rem 0 0.5rem 0;
-    }
-    .kiosk-toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.4rem;
-      margin-top: 1rem;
-      font-size: 0.75rem;
-      color: #6b7280;
-    }
-    .kiosk-toggle-row input {
-      width: auto;
-      margin: 0;
-      cursor: pointer;
-    }
+    button { border: none; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); }
+    .btn-in { background: var(--green); font-size: 1.15rem; padding: 16px; }
+    .btn-out { background: var(--red); font-size: 1.15rem; padding: 16px; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; padding: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .badge-in { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-out { background: rgba(148,163,184,0.2); color: var(--muted); }
+    .shift-item { border-top: 1px solid var(--border); padding: 10px 0; font-size: 0.9rem; }
+    .shift-item:first-child { border-top: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button { margin-top: 0; background: var(--card); border: 1px solid var(--border); padding: 10px 8px; font-size: 0.9rem; }
+    .tabs button.active { background: var(--blue); border-color: var(--blue); }
+    .hidden { display: none !important; }
+    .msg { padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.9rem; }
+    .msg-ok { background: rgba(16,185,129,0.15); color: #34d399; }
+    .msg-err { background: rgba(239,68,68,0.15); color: #f87171; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--border); }
   </style>
 </head>
 <body>
-
-  <!-- Employee PIN Authentication -->
-  <div id="gate-overlay">
-    <div class="gate-box">
-      <h3 style="margin: 0; color: #1f2937;">Employee PIN</h3>
-      <input type="password" id="gate-input" placeholder="••••" autofocus inputmode="numeric" onkeydown="if(event.key==='Enter') loginWithPin()">
-      <button onclick="loginWithPin()" id="btn-login" class="btn-submit-manual">Sign In</button>
-      <div id="gate-error" style="color: #ef4444; font-size: 0.8rem; margin-top: 0.5rem; min-height: 1.2em;"></div>
-      
-      <div class="kiosk-toggle-row">
-        <input type="checkbox" id="kiosk-mode" onchange="toggleKioskPreference(this.checked)">
-        <label for="kiosk-mode">Shared Tablet / Kiosk Mode</label>
-      </div>
+  <div class="row">
+    <div>
+      <h1>English Corner Time Clock</h1>
+      <div class="sub" id="clockDisplay">Loading JST time...</div>
     </div>
+    <button class="btn-ghost" id="logoutBtn" style="width:auto;" onclick="logout()">Switch PIN</button>
   </div>
 
-  <!-- Time Clock Card -->
-  <div class="card" id="app-card" style="display: none;">
-    <h1>Time Clock</h1>
-    <div class="user-greeting" id="user-greeting">Welcome</div>
-    <div id="status-badge" class="status-badge badge-out">Checking Status...</div>
-    <div class="clock" id="live-time">--:--:--</div>
-    <div class="date-info" id="live-date">Loading...</div>
-    
-    <div class="break-selection">
-      <label for="shift-break">Break to Deduct on Clock-Out</label>
-      <select id="shift-break">
-        <option value="0">No Unpaid Break (0m)</option>
-        <option value="15">15 Minutes</option>
-        <option value="30">30 Minutes</option>
-        <option value="45">45 Minutes</option>
-        <option value="60">60 Minutes (1 Hour)</option>
-      </select>
+  <!-- LOGIN CARD -->
+  <div class="card" id="loginCard">
+    <strong>Enter Staff PIN</strong>
+    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="4-digit PIN (e.g. 1010)" />
+    <button class="btn-primary" onclick="loginWithPin()">Continue</button>
+    <div id="loginMsg"></div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appArea" class="hidden">
+    <div class="tabs" id="navTabs">
+      <button id="tabStaff" class="active" onclick="switchTab('staff')">Time Clock</button>
+      <button id="tabHistory" onclick="switchTab('history')">History</button>
+      <button id="tabManager" class="hidden" onclick="switchTab('manager')">Payroll</button>
     </div>
 
-    <div class="btn-group">
-      <button class="btn-in" id="btn-in" onclick="recordPunch('Punch In')">Punch In</button>
-      <button class="btn-out" id="btn-out" onclick="recordPunch('Punch Out')">Punch Out</button>
-    </div>
-
-    <div>
-      <button class="btn-manual-toggle" onclick="toggleManual()">+ Manual / Missed Punch</button>
-    </div>
-
-    <!-- Manual Entry Section with Optional Note Field -->
-    <div class="manual-panel" id="manual-panel">
-      <div class="form-group">
-        <label for="manual-date">Date</label>
-        <input type="date" id="manual-date">
-      </div>
-      <div class="form-row">
-        <div class="form-group" style="flex: 1;">
-          <label for="manual-in">Punch In</label>
-          <input type="time" id="manual-in" step="1">
+    <!-- STAFF VIEW (LAST 7 DAYS + MANUAL PUNCH) -->
+    <div id="staffView">
+      <div class="card">
+        <div class="row">
+          <div>
+            <strong id="empName" style="font-size:1.15rem;">—</strong>
+            <div class="sub" id="weeklyTotalText" style="margin:4px 0 0;">This week: 00:00:00</div>
+          </div>
+          <span class="badge badge-out" id="statusBadge">Clocked Out</span>
         </div>
-        <div class="form-group" style="flex: 1;">
-          <label for="manual-out">Punch Out</label>
-          <input type="time" id="manual-out" step="1">
+
+        <div id="clockOutExtras" class="hidden">
+          <label>Unpaid Break (minutes)</label>
+          <select id="breakSelect">
+            <option value="0">0 min (No break)</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </div>
+
+        <input type="text" id="noteInput" placeholder="Optional note (e.g. Makeup day Hikifune)" />
+        <button id="punchBtn" class="btn-in" onclick="handlePunch()">Clock In</button>
+        <div id="punchMsg"></div>
+      </div>
+
+      <!-- COLLAPSIBLE MANUAL PUNCH CARD -->
+      <div class="card">
+        <div class="row">
+          <strong>Missed a Punch?</strong>
+          <button class="btn-ghost" id="toggleManualBtn" style="width:auto; margin:0; padding:6px 12px;" onclick="toggleManualForm()">+ Manual Entry</button>
+        </div>
+
+        <div id="manualFormArea" class="hidden" style="margin-top:8px;">
+          <label>Shift Date (JST)</label>
+          <input type="date" id="manualDate" />
+
+          <div class="grid-2">
+            <div>
+              <label>Clock In</label>
+              <input type="time" id="manualIn" />
+            </div>
+            <div>
+              <label>Clock Out</label>
+              <input type="time" id="manualOut" />
+            </div>
+          </div>
+
+          <label>Unpaid Break (minutes)</label>
+          <select id="manualBreak">
+            <option value="0">0 min (No break)</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+          </select>
+
+          <label>Reason / Note</label>
+          <input type="text" id="manualNote" placeholder="e.g. Forgot to clock in at Kitasenju" />
+
+          <button id="manualSubmitBtn" class="btn-primary" onclick="submitManualPunch()">Save Manual Shift</button>
+          <div id="manualMsg"></div>
         </div>
       </div>
-      <div class="form-group">
-        <label for="manual-break">Break Deducted</label>
-        <select id="manual-break">
-          <option value="0">None</option>
-          <option value="15">15 Minutes</option>
-          <option value="30">30 Minutes</option>
-          <option value="45">45 Minutes</option>
-          <option value="60">60 Minutes</option>
-        </select>
+
+      <div class="card">
+        <div class="row">
+          <strong>Last 7 Days</strong>
+          <button class="btn-ghost" style="width:auto; margin:0; padding:4px 10px;" onclick="switchTab('history')">View All</button>
+        </div>
+        <div id="recentHistoryList" style="margin-top:8px;">Loading...</div>
       </div>
-      <div class="form-group">
-        <label for="manual-note">Reason / Note (Optional)</label>
-        <input type="text" id="manual-note" placeholder="e.g. Train delay, Covered evening class">
-      </div>
-      <button class="btn-submit-manual" id="btn-manual" onclick="submitManual()">Log Entry</button>
     </div>
-    
-    <div id="status"></div>
-    <div>
-      <button class="btn-logout" onclick="logout('Manual sign-out')">Sign out / Switch User</button>
+
+    <!-- FULL HISTORY VIEW -->
+    <div id="historyView" class="hidden">
+      <div class="card">
+        <div class="row">
+          <strong>Shift History</strong>
+          <span class="sub" id="historyCount" style="margin:0;"></span>
+        </div>
+        <div id="fullHistoryList" style="margin-top:8px;">Loading...</div>
+      </div>
+    </div>
+
+    <!-- MANAGER VIEW -->
+    <div id="managerView" class="hidden">
+      <div class="card">
+        <div class="row">
+          <strong>Payroll Summary (JST)</strong>
+          <button class="btn-ghost" style="width:auto; margin:0;" onclick="loadPayroll()">Refresh</button>
+        </div>
+        <div id="payrollMsg"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Staff</th><th>This Wk</th><th>Last Wk</th><th>MTD</th></tr>
+            </thead>
+            <tbody id="payrollBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Bulk Backdated Import</strong>
+        <div class="sub" style="margin-bottom:6px;">Format: <code>Name, YYYY-MM-DD, HH:MM, HH:MM, BreakMin, Note</code></div>
+        <textarea id="bulkText" rows="5" placeholder="Rae A, 2026-12-11, 11:45, 17:35, 0, Makeup shift"></textarea>
+        <button class="btn-primary" onclick="runBulkImport()">Import Shifts</button>
+        <div id="bulkMsg"></div>
+      </div>
     </div>
   </div>
 
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzFjoHnDUGTPVKLvyTxxNPAFgtE5FRyY_oN_yZkOul57Pvw8EBvoruwSPV5jIMzG-jP/exec";
+    const SUPABASE_URL = "https://dzsqigdnjvcblfslarxt.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_SZQPk5vgO3HKvr82lGTjVg_GzpzxiVR";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
-    let inactivityTimer = null;
-    let kioskCountdownTimer = null;
+    let currentEmployee = null;
+    let isClockedIn = false;
 
-    let isKioskMode = localStorage.getItem('emp_kiosk_mode') === 'true';
-    document.getElementById('kiosk-mode').checked = isKioskMode;
+    setInterval(() => {
+      document.getElementById("clockDisplay").textContent =
+        new Date().toLocaleString("en-JP", { timeZone: "Asia/Tokyo", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " JST";
+    }, 1000);
 
-    function toggleKioskPreference(checked) {
-      isKioskMode = checked;
-      localStorage.setItem('emp_kiosk_mode', checked);
+    function setDefaultManualDate() {
+      const jstToday = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
+      document.getElementById("manualDate").value = jstToday;
     }
 
-    let currentPin = localStorage.getItem('emp_pin') || '';
-    let currentName = localStorage.getItem('emp_name') || '';
-    let lastActive = Number(localStorage.getItem('emp_last_active') || 0);
+    window.addEventListener("DOMContentLoaded", () => {
+      setDefaultManualDate();
+      const savedPin = localStorage.getItem("ec_staff_pin");
+      if (savedPin) {
+        document.getElementById("pinInput").value = savedPin;
+        loginWithPin();
+      }
+    });
 
-    if (currentPin && currentName && lastActive && (Date.now() - lastActive < INACTIVITY_TIMEOUT_MS)) {
-      revealApp(currentName);
-      startInactivityTracker();
-      fetchCurrentStatus();
-    } else {
-      logout();
-    }
-
-    function resetInactivity() {
-      if (!currentPin) return;
-      localStorage.setItem('emp_last_active', Date.now());
-      clearTimeout(inactivityTimer);
-      inactivityTimer = setTimeout(() => {
-        logout('Session timed out due to inactivity.');
-      }, INACTIVITY_TIMEOUT_MS);
-    }
-
-    function startInactivityTracker() {
-      resetInactivity();
-      ['click', 'touchstart', 'keydown', 'mousemove', 'scroll'].forEach(evt => {
-        window.addEventListener(evt, resetInactivity, { passive: true });
-      });
-    }
-
-    function triggerKioskAutoReset() {
-      if (!isKioskMode) return;
-      let secondsLeft = 5;
-      const statusEl = document.getElementById('status');
-      clearInterval(kioskCountdownTimer);
-      kioskCountdownTimer = setInterval(() => {
-        secondsLeft--;
-        if (secondsLeft > 0) {
-          statusEl.textContent += ` [Kiosk: Resetting in ${secondsLeft}s]`;
-        } else {
-          clearInterval(kioskCountdownTimer);
-          logout('Next employee may sign in.');
-        }
-      }, 1000);
-    }
-
-    async function loginWithPin() {
-      const pin = document.getElementById('gate-input').value.trim();
-      const errEl = document.getElementById('gate-error');
-      const btn = document.getElementById('btn-login');
-
-      if (!pin) return;
-      btn.disabled = true;
-      errEl.textContent = 'Verifying...';
-
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "Verify", pin: pin })
-        });
-        const data = await res.json();
-
-        if (data.status === "success") {
-          currentPin = pin;
-          currentName = data.employeeName;
-          localStorage.setItem('emp_pin', currentPin);
-          localStorage.setItem('emp_name', currentName);
-          localStorage.setItem('emp_last_active', Date.now());
-          revealApp(currentName);
-          applyState(data.isClockedIn, data.clockedInTime);
-          startInactivityTracker();
-        } else {
-          errEl.textContent = data.message || "Invalid PIN";
-        }
-      } catch (err) {
-        errEl.textContent = "Connection error. Try again.";
-      } finally {
-        btn.disabled = false;
+    function toggleManualForm() {
+      const area = document.getElementById("manualFormArea");
+      const btn = document.getElementById("toggleManualBtn");
+      const isHidden = area.classList.toggle("hidden");
+      btn.textContent = isHidden ? "+ Manual Entry" : "Close";
+      if (!isHidden && !document.getElementById("manualDate").value) {
+        setDefaultManualDate();
       }
     }
 
-    async function fetchCurrentStatus() {
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "GetStatus", pin: currentPin })
-        });
-        const data = await res.json();
-        if (data.status === "success") {
-          applyState(data.isClockedIn, data.clockedInTime);
-        }
-      } catch (e) {}
-    }
+    async function submitManualPunch() {
+      const btn = document.getElementById("manualSubmitBtn");
+      const msg = document.getElementById("manualMsg");
+      msg.innerHTML = "";
 
-    function applyState(isClockedIn, clockedInTime) {
-      const badge = document.getElementById('status-badge');
-      const btnIn = document.getElementById('btn-in');
-      const btnOut = document.getElementById('btn-out');
+      const p_date = document.getElementById("manualDate").value;
+      const p_punch_in = document.getElementById("manualIn").value;
+      const p_punch_out = document.getElementById("manualOut").value;
+      const p_break_minutes = parseInt(document.getElementById("manualBreak").value, 10) || 0;
+      const p_note = document.getElementById("manualNote").value.trim();
 
-      if (isClockedIn) {
-        badge.className = "status-badge badge-in";
-        badge.textContent = `● On Shift (Clocked in at ${clockedInTime})`;
-        btnIn.disabled = true;
-        btnOut.disabled = false;
-      } else {
-        badge.className = "status-badge badge-out";
-        badge.textContent = `○ Clocked Out`;
-        btnIn.disabled = false;
-        btnOut.disabled = true;
-      }
-    }
-
-    function revealApp(name) {
-      document.getElementById('gate-overlay').style.display = 'none';
-      document.getElementById('app-card').style.display = 'block';
-      document.getElementById('user-greeting').textContent = `Logged in as ${name}`;
-      document.getElementById('gate-error').textContent = '';
-    }
-
-    function logout(reason = '') {
-      clearTimeout(inactivityTimer);
-      clearInterval(kioskCountdownTimer);
-      localStorage.removeItem('emp_pin');
-      localStorage.removeItem('emp_name');
-      localStorage.removeItem('emp_last_active');
-      currentPin = '';
-      currentName = '';
-      document.getElementById('gate-input').value = '';
-      document.getElementById('gate-error').textContent = reason;
-      document.getElementById('gate-overlay').style.display = 'flex';
-      document.getElementById('app-card').style.display = 'none';
-    }
-
-    function getFormattedDateTime(dateObj = new Date()) {
-      const year = dateObj.getFullYear();
-      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const day = String(dateObj.getDate()).padStart(2, '0');
-      const dateStr = `${year}-${month}-${day}`;
-      const dayOfWeekStr = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
-      const timeStr = dateObj.toLocaleTimeString('en-US', { hour12: false });
-      return { dateStr, dayOfWeekStr, timeStr };
-    }
-
-    function updateClock() {
-      const { dateStr, dayOfWeekStr, timeStr } = getFormattedDateTime();
-      document.getElementById('live-time').textContent = timeStr;
-      document.getElementById('live-date').textContent = `${dayOfWeekStr}, ${dateStr}`;
-    }
-
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    document.getElementById('manual-date').value = getFormattedDateTime().dateStr;
-
-    function toggleManual() {
-      resetInactivity();
-      document.getElementById('manual-panel').classList.toggle('show');
-    }
-
-    async function recordPunch(action) {
-      resetInactivity();
-      const statusEl = document.getElementById('status');
-      const btnIn = document.getElementById('btn-in');
-      const btnOut = document.getElementById('btn-out');
-      const breakMinutes = document.getElementById('shift-break').value;
-
-      const { dateStr, dayOfWeekStr, timeStr } = getFormattedDateTime();
-      const payload = {
-        pin: currentPin,
-        action: action,
-        date: dateStr,
-        dayOfWeek: dayOfWeekStr,
-        time: timeStr,
-        breakMinutes: action === 'Punch Out' ? breakMinutes : 0
-      };
-
-      btnIn.disabled = true;
-      btnOut.disabled = true;
-      statusEl.style.color = "#6b7280";
-      statusEl.textContent = `Recording ${action}...`;
-
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
-        const result = await res.json();
-
-        if (result.status === "success") {
-          statusEl.style.color = "#10b981";
-          statusEl.textContent = `✓ ${action} logged at ${timeStr}`;
-          applyState(result.isClockedIn, result.clockedInTime);
-          document.getElementById('shift-break').value = "0";
-          triggerKioskAutoReset();
-        } else {
-          statusEl.style.color = "#ef4444";
-          statusEl.textContent = `Error: ${result.message}`;
-          fetchCurrentStatus();
-        }
-      } catch (err) {
-        statusEl.style.color = "#ef4444";
-        statusEl.textContent = `Error logging punch.`;
-        fetchCurrentStatus();
-      }
-    }
-
-    async function submitManual() {
-      resetInactivity();
-      const statusEl = document.getElementById('status');
-      const btnManual = document.getElementById('btn-manual');
-      const dateVal = document.getElementById('manual-date').value;
-      const inVal = document.getElementById('manual-in').value;
-      const outVal = document.getElementById('manual-out').value;
-      const breakMin = document.getElementById('manual-break').value;
-      const noteVal = document.getElementById('manual-note').value.trim();
-
-      if (!dateVal || (!inVal && !outVal)) {
-        statusEl.style.color = "#ef4444";
-        statusEl.textContent = "Please provide date and at least one time.";
+      if (!p_date || !p_punch_in || !p_punch_out) {
+        msg.innerHTML = `<div class="msg msg-err">Please enter date, clock-in, and clock-out times.</div>`;
         return;
       }
 
-      const [year, month, day] = dateVal.split('-').map(Number);
-      const parsedDate = new Date(year, month - 1, day);
-      const dayOfWeekStr = parsedDate.toLocaleDateString('en-US', { weekday: 'long' });
+      btn.disabled = true;
+      const { data, error } = await db.rpc("add_manual_punch", {
+        p_pin: currentEmployee.pin_code,
+        p_date,
+        p_punch_in,
+        p_punch_out,
+        p_break_minutes,
+        p_note: p_note || null
+      });
+      btn.disabled = false;
 
-      const payload = {
-        pin: currentPin,
-        action: "Manual Entry",
-        date: dateVal,
-        dayOfWeek: dayOfWeekStr,
-        punchIn: inVal || "",
-        punchOut: outVal || "",
-        breakMinutes: breakMin,
-        note: noteVal
-      };
-
-      btnManual.disabled = true;
-      statusEl.style.color = "#6b7280";
-      statusEl.textContent = "Logging manual entry...";
-
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
-        const result = await res.json();
-
-        if (result.status === "success") {
-          statusEl.style.color = "#10b981";
-          statusEl.textContent = `✓ Manual entry logged for ${dateVal}`;
-          document.getElementById('manual-in').value = "";
-          document.getElementById('manual-out').value = "";
-          document.getElementById('manual-break').value = "0";
-          document.getElementById('manual-note').value = "";
-          toggleManual();
-          applyState(result.isClockedIn, result.clockedInTime);
-          triggerKioskAutoReset();
-        } else {
-          statusEl.style.color = "#ef4444";
-          statusEl.textContent = `Error: ${result.message}`;
-        }
-      } catch (err) {
-        statusEl.style.color = "#ef4444";
-        statusEl.textContent = "Error saving manual entry.";
-      } finally {
-        btnManual.disabled = false;
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Could not save shift."}</div>`;
+        return;
       }
+
+      document.getElementById("manualIn").value = "";
+      document.getElementById("manualOut").value = "";
+      document.getElementById("manualBreak").value = "0";
+      document.getElementById("manualNote").value = "";
+      msg.innerHTML = `<div class="msg msg-ok">Manual shift saved!</div>`;
+      await refreshEmployeeState();
+    }
+
+    async function loginWithPin() {
+      const pin = document.getElementById("pinInput").value.trim();
+      const msg = document.getElementById("loginMsg");
+      msg.innerHTML = "";
+      if (!pin) return;
+
+      document.getElementById("recentHistoryList").innerHTML = `<div class="sub">Loading shifts...</div>`;
+      await loadDashboardByPin(pin);
+    }
+
+    async function refreshEmployeeState() {
+      if (!currentEmployee?.pin_code) return;
+      await loadDashboardByPin(currentEmployee.pin_code);
+    }
+
+    function renderShiftList(shifts, emptyText) {
+      if (!shifts || !shifts.length) {
+        return `<div class="sub">${emptyText}</div>`;
+      }
+      return shifts.map(s => `
+        <div class="shift-item">
+          <div class="row">
+            <strong>${s.shift_date} (${s.day_of_week})</strong>
+            <span>${s.is_active_shift ? "In Progress" : s.shift_duration}</span>
+          </div>
+          <div class="sub" style="margin:2px 0 0;">
+            ${s.punch_in_time} → ${s.punch_out_time || "Active"}${s.audit_trail ? " · " + s.audit_trail : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function loadDashboardByPin(pin) {
+      const msg = document.getElementById("loginMsg");
+      const { data, error } = await db.rpc("get_employee_dashboard", { p_pin: pin });
+
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Invalid or inactive PIN."}</div>`;
+        return;
+      }
+
+      currentEmployee = data.employee;
+      localStorage.setItem("ec_staff_pin", pin);
+
+      document.getElementById("loginCard").classList.add("hidden");
+      document.getElementById("appArea").classList.remove("hidden");
+      document.getElementById("empName").textContent = currentEmployee.full_name;
+
+      const isManager = currentEmployee.role === "manager" || currentEmployee.role === "admin";
+      document.getElementById("tabManager").classList.toggle("hidden", !isManager);
+
+      const recentShifts = data.recent_shifts || [];
+      const allShifts = data.all_shifts || recentShifts;
+      const activeShift = recentShifts.find(s => s.is_active_shift) || allShifts.find(s => s.is_active_shift);
+      isClockedIn = Boolean(activeShift);
+
+      const badge = document.getElementById("statusBadge");
+      const btn = document.getElementById("punchBtn");
+      const extras = document.getElementById("clockOutExtras");
+
+      if (isClockedIn) {
+        badge.textContent = "Clocked In (" + activeShift.punch_in_time + ")";
+        badge.className = "badge badge-in";
+        btn.textContent = "Clock Out";
+        btn.className = "btn-out";
+        extras.classList.remove("hidden");
+      } else {
+        badge.textContent = "Clocked Out";
+        badge.className = "badge badge-out";
+        btn.textContent = "Clock In";
+        btn.className = "btn-in";
+        extras.classList.add("hidden");
+      }
+
+      document.getElementById("weeklyTotalText").textContent =
+        "This week: " + (data.weekly_total || "00:00:00");
+
+      document.getElementById("recentHistoryList").innerHTML =
+        renderShiftList(recentShifts, "No shifts in the last 7 days.");
+
+      document.getElementById("historyCount").textContent =
+        allShifts.length + " shift" + (allShifts.length === 1 ? "" : "s");
+      document.getElementById("fullHistoryList").innerHTML =
+        renderShiftList(allShifts, "No shifts recorded yet.");
+    }
+
+    function logout() {
+      localStorage.removeItem("ec_staff_pin");
+      currentEmployee = null;
+      document.getElementById("pinInput").value = "";
+      document.getElementById("appArea").classList.add("hidden");
+      document.getElementById("loginCard").classList.remove("hidden");
+      switchTab("staff");
+    }
+
+    async function handlePunch() {
+      const btn = document.getElementById("punchBtn");
+      const msg = document.getElementById("punchMsg");
+      btn.disabled = true;
+      msg.innerHTML = "";
+
+      const breakMins = isClockedIn ? parseInt(document.getElementById("breakSelect").value, 10) : 0;
+      const note = document.getElementById("noteInput").value.trim();
+
+      const { data, error } = await db.rpc("toggle_punch_by_pin", {
+        p_pin: currentEmployee.pin_code,
+        p_break_minutes: breakMins,
+        p_note: note || null
+      });
+
+      btn.disabled = false;
+
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Punch failed"}</div>`;
+        return;
+      }
+
+      document.getElementById("noteInput").value = "";
+      document.getElementById("breakSelect").value = "0";
+      msg.innerHTML = `<div class="msg msg-ok">${data.action === "clock_in" ? "Clocked in!" : "Clocked out!"}</div>`;
+      await refreshEmployeeState();
+    }
+
+    function switchTab(tab) {
+      document.getElementById("tabStaff").classList.toggle("active", tab === "staff");
+      document.getElementById("tabHistory").classList.toggle("active", tab === "history");
+      document.getElementById("tabManager").classList.toggle("active", tab === "manager");
+      document.getElementById("staffView").classList.toggle("hidden", tab !== "staff");
+      document.getElementById("historyView").classList.toggle("hidden", tab !== "history");
+      document.getElementById("managerView").classList.toggle("hidden", tab !== "manager");
+      if (tab === "manager") loadPayroll();
+    }
+
+    async function loadPayroll() {
+      const msg = document.getElementById("payrollMsg");
+      msg.innerHTML = "";
+      const { data, error } = await db.rpc("get_payroll_summary", { p_pin: currentEmployee.pin_code });
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Unable to load payroll."}</div>`;
+        return;
+      }
+      document.getElementById("payrollBody").innerHTML = (data.rows || []).map(r => `
+        <tr>
+          <td><strong>${r.employee_name}</strong></td>
+          <td>${r.current_week}</td>
+          <td>${r.previous_week}</td>
+          <td>${r.month_to_date}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function runBulkImport() {
+      const raw = document.getElementById("bulkText").value.trim();
+      const msg = document.getElementById("bulkMsg");
+      if (!raw) return;
+
+      const rows = raw.split("\n").map(line => {
+        const [employee_name, date, punch_in, punch_out, break_minutes, ...noteParts] = line.split(",").map(s => s.trim());
+        return {
+          employee_name,
+          date,
+          punch_in,
+          punch_out,
+          break_minutes: parseInt(break_minutes || "0", 10) || 0,
+          note: noteParts.join(", ")
+        };
+      });
+
+      const { data, error } = await db.rpc("bulk_import_punches", {
+        p_pin: currentEmployee.pin_code,
+        p_rows: rows
+      });
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Import failed."}</div>`;
+        return;
+      }
+      msg.innerHTML = `<div class="msg msg-ok">Inserted: ${data.inserted_count} · Errors: ${data.error_count}</div>`;
+      if (data.inserted_count > 0) document.getElementById("bulkText").value = "";
     }
   </script>
 </body>
