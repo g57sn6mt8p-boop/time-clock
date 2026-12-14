@@ -170,7 +170,10 @@
       <div class="card">
         <div class="row">
           <strong>Payroll Summary (JST)</strong>
-          <button class="btn-ghost" style="width:auto; margin:0;" onclick="loadPayroll()">Refresh</button>
+          <div style="display:flex; gap:6px;">
+            <a href="manager.html" target="_blank" style="text-decoration:none; border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:8px; font-size:0.82rem; font-weight:600;">Full Sheet ↗</a>
+            <button class="btn-ghost" style="width:auto; margin:0; padding:6px 10px;" onclick="loadPayroll()">Refresh</button>
+          </div>
         </div>
         <div id="payrollMsg"></div>
         <div style="overflow-x:auto;">
