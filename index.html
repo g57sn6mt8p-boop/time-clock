@@ -23,10 +23,10 @@
     body {
       margin: 0; background: var(--bg); color: var(--text);
       padding: env(safe-area-inset-top, 16px) 16px env(safe-area-inset-bottom, 24px);
-      max-width: 520px; margin-inline: auto;
+      max-width: 540px; margin-inline: auto;
     }
-    h1 { font-size: 1.35rem; margin: 8px 0 4px; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    h1 { font-size: 1.3rem; margin: 6px 0 2px; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 14px; }
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 14px; padding: 16px; margin-bottom: 14px;
@@ -41,24 +41,29 @@
     .btn-primary { background: var(--blue); }
     .btn-in { background: var(--green); font-size: 1.15rem; padding: 16px; }
     .btn-out { background: var(--red); font-size: 1.15rem; padding: 16px; }
-    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; padding: 8px; }
-    .btn-req-del { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #f87171; font-size: 0.74rem; padding: 3px 8px; border-radius: 6px; width: auto; margin: 0; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 0.84rem; padding: 8px 10px; }
+    .btn-req-del { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #f87171; font-size: 0.74rem; padding: 4px 8px; border-radius: 6px; width: auto; margin: 0; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
     .badge-in { background: rgba(16,185,129,0.2); color: #34d399; }
     .badge-out { background: rgba(148,163,184,0.2); color: var(--muted); }
-    .badge-pend { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
-    .badge-rej { background: rgba(239,68,68,0.2); color: #f87171; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .badge-pend { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .badge-rej { background: rgba(239,68,68,0.2); color: #f87171; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .badge-count { background: var(--red); color: #fff; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; margin-left: 4px; }
     .shift-item { border-top: 1px solid var(--border); padding: 10px 0; font-size: 0.9rem; }
     .shift-item:first-child { border-top: none; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .tabs button { margin-top: 0; background: var(--card); border: 1px solid var(--border); padding: 10px 8px; font-size: 0.9rem; }
+    .msg-item { border-top: 1px solid var(--border); padding: 10px 0; }
+    .msg-item:first-child { border-top: none; }
+    .msg-unread { border-left: 3px solid var(--blue); padding-left: 10px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tabs button { margin-top: 0; background: var(--card); border: 1px solid var(--border); padding: 10px 6px; font-size: 0.85rem; }
     .tabs button.active { background: var(--blue); border-color: var(--blue); }
     .hidden { display: none !important; }
     .msg { padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 0.9rem; }
     .msg-ok { background: rgba(16,185,129,0.15); color: #34d399; }
     .msg-err { background: rgba(239,68,68,0.15); color: #f87171; }
+    .live-timer { font-variant-numeric: tabular-nums; font-size: 1.55rem; font-weight: 700; color: #34d399; margin: 10px 0 4px; letter-spacing: 0.03em; }
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
     th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--border); }
   </style>
@@ -66,29 +71,33 @@
 <body>
   <div class="row">
     <div>
-      <h1>English Corner Time Clock</h1>
-      <div class="sub" id="clockDisplay">Loading JST time...</div>
+      <h1 data-i18n="appTitle">English Corner Time Clock</h1>
+      <div class="sub" id="clockDisplay">Loading JST...</div>
     </div>
-    <button class="btn-ghost" id="logoutBtn" style="width:auto;" onclick="logout()">Switch PIN</button>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="btn-ghost" id="langBtn" style="width:auto; margin:0;" onclick="toggleLang()">日本語</button>
+      <button class="btn-ghost" id="logoutBtn" style="width:auto; margin:0;" onclick="logout()" data-i18n="switchPin">Switch PIN</button>
+    </div>
   </div>
 
   <!-- LOGIN CARD -->
   <div class="card" id="loginCard">
-    <strong>Enter Staff PIN</strong>
-    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="4-digit PIN (e.g. 1010)" />
-    <button class="btn-primary" onclick="loginWithPin()">Continue</button>
+    <strong data-i18n="enterPin">Enter Staff PIN</strong>
+    <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="4-6 digit PIN" />
+    <button class="btn-primary" onclick="loginWithPin()" data-i18n="continueBtn">Continue</button>
     <div id="loginMsg"></div>
   </div>
 
   <!-- MAIN APP -->
   <div id="appArea" class="hidden">
     <div class="tabs" id="navTabs">
-      <button id="tabStaff" class="active" onclick="switchTab('staff')">Time Clock</button>
-      <button id="tabHistory" onclick="switchTab('history')">History</button>
-      <button id="tabManager" class="hidden" onclick="switchTab('manager')">Payroll</button>
+      <button id="tabStaff" class="active" onclick="switchTab('staff')" data-i18n="tabClock">Clock</button>
+      <button id="tabHistory" onclick="switchTab('history')" data-i18n="tabHistory">History & Audit</button>
+      <button id="tabInbox" onclick="switchTab('inbox')"><span data-i18n="tabInbox">Messages</span><span id="unreadBadge" class="badge-count hidden">0</span></button>
+      <button id="tabManager" class="hidden" onclick="switchTab('manager')" data-i18n="tabPayroll">Payroll</button>
     </div>
 
-    <!-- STAFF VIEW (LAST 7 DAYS + MANUAL PUNCH) -->
+    <!-- STAFF VIEW -->
     <div id="staffView">
       <div class="card">
         <div class="row">
@@ -99,10 +108,26 @@
           <span class="badge badge-out" id="statusBadge">Clocked Out</span>
         </div>
 
+        <div id="liveTimerBox" class="hidden">
+          <div class="live-timer" id="liveTimerText">00:00:00</div>
+          <div class="sub" style="margin:0 0 6px; font-size:0.8rem;" data-i18n="elapsedLabel">Active shift elapsed time</div>
+        </div>
+
+        <div id="branchSelectWrap">
+          <label data-i18n="branchLabel">School / Branch</label>
+          <select id="branchSelect" onchange="saveBranchPref()">
+            <option value="Hikifune">Hikifune (曳舟)</option>
+            <option value="Takenotsuka">Takenotsuka (竹ノ塚)</option>
+            <option value="Kitasenju">Kitasenju (北千住)</option>
+            <option value="Morishita">Morishita (森下)</option>
+            <option value="Off-Site">Off-Site / Preschool / Corporate</option>
+          </select>
+        </div>
+
         <div id="clockOutExtras" class="hidden">
-          <label>Unpaid Break (minutes)</label>
+          <label data-i18n="breakLabel">Unpaid Break (minutes)</label>
           <select id="breakSelect">
-            <option value="0">0 min (No break)</option>
+            <option value="0">0 min</option>
             <option value="15">15 min</option>
             <option value="30">30 min</option>
             <option value="45">45 min</option>
@@ -110,76 +135,119 @@
           </select>
         </div>
 
-        <input type="text" id="noteInput" placeholder="Optional note (e.g. Makeup day Hikifune)" />
+        <input type="text" id="noteInput" placeholder="Optional note / 備考 (任意)" />
         <button id="punchBtn" class="btn-in" onclick="handlePunch()">Clock In</button>
         <div id="punchMsg"></div>
       </div>
 
-      <!-- COLLAPSIBLE MANUAL PUNCH CARD -->
+      <!-- MANUAL PUNCH CARD -->
       <div class="card">
         <div class="row">
-          <strong>Missed a Punch?</strong>
-          <button class="btn-ghost" id="toggleManualBtn" style="width:auto; margin:0; padding:6px 12px;" onclick="toggleManualForm()">+ Manual Entry</button>
+          <strong data-i18n="missedPunchTitle">Missed a Punch?</strong>
+          <button class="btn-ghost" id="toggleManualBtn" style="width:auto; margin:0; padding:6px 12px;" onclick="toggleManualForm()" data-i18n="manualEntryBtn">+ Manual Entry</button>
         </div>
 
         <div id="manualFormArea" class="hidden" style="margin-top:8px;">
-          <div class="sub" style="margin:4px 0 6px; font-size:0.82rem;">Manual entries require manager approval before counting toward payroll.</div>
-          <label>Shift Date (JST)</label>
+          <div class="sub" style="margin:4px 0 6px; font-size:0.82rem;" data-i18n="manualSub">Manual entries require manager approval before counting toward payroll.</div>
+          <label data-i18n="shiftDateLabel">Shift Date (JST)</label>
           <input type="date" id="manualDate" />
+
+          <label data-i18n="branchLabel">School / Branch</label>
+          <select id="manualBranch">
+            <option value="Hikifune">Hikifune (曳舟)</option>
+            <option value="Takenotsuka">Takenotsuka (竹ノ塚)</option>
+            <option value="Kitasenju">Kitasenju (北千住)</option>
+            <option value="Morishita">Morishita (森下)</option>
+            <option value="Off-Site">Off-Site / Preschool / Corporate</option>
+          </select>
 
           <div class="grid-2">
             <div>
-              <label>Clock In</label>
+              <label data-i18n="clockInLabel">Clock In</label>
               <input type="time" id="manualIn" />
             </div>
             <div>
-              <label>Clock Out</label>
+              <label data-i18n="clockOutLabel">Clock Out</label>
               <input type="time" id="manualOut" />
             </div>
           </div>
 
-          <label>Unpaid Break (minutes)</label>
+          <label data-i18n="breakLabel">Unpaid Break (minutes)</label>
           <select id="manualBreak">
-            <option value="0">0 min (No break)</option>
+            <option value="0">0 min</option>
             <option value="15">15 min</option>
             <option value="30">30 min</option>
             <option value="45">45 min</option>
             <option value="60">60 min</option>
           </select>
 
-          <label>Reason / Note</label>
-          <input type="text" id="manualNote" placeholder="e.g. Forgot to clock in at Kitasenju" />
+          <label data-i18n="reasonLabel">Reason / Note</label>
+          <input type="text" id="manualNote" placeholder="e.g. Forgot to clock in / 打刻忘れ" />
 
-          <button id="manualSubmitBtn" class="btn-primary" onclick="submitManualPunch()">Submit for Approval</button>
+          <button id="manualSubmitBtn" class="btn-primary" onclick="submitManualPunch()" data-i18n="submitApprovalBtn">Submit for Approval</button>
           <div id="manualMsg"></div>
         </div>
       </div>
 
+      <!-- LAST 7 DAYS -->
       <div class="card">
         <div class="row">
-          <strong>Last 7 Days</strong>
-          <button class="btn-ghost" style="width:auto; margin:0; padding:4px 10px;" onclick="switchTab('history')">View All</button>
+          <strong data-i18n="last7Days">Last 7 Days</strong>
+          <button class="btn-ghost" style="width:auto; margin:0; padding:4px 10px;" onclick="switchTab('history')" data-i18n="viewAll">View All</button>
         </div>
         <div id="recentHistoryList" style="margin-top:8px;">Loading...</div>
       </div>
+
+      <!-- SELF-SERVICE PIN CHANGE -->
+      <div class="card">
+        <div class="row">
+          <strong data-i18n="pinSettingsTitle">Security / PIN</strong>
+          <button class="btn-ghost" id="togglePinBtn" style="width:auto; margin:0; padding:6px 12px;" onclick="togglePinForm()" data-i18n="changePinBtn">Change My PIN</button>
+        </div>
+        <div id="pinFormArea" class="hidden" style="margin-top:8px;">
+          <label data-i18n="currentPinLabel">Current PIN</label>
+          <input type="password" id="oldPinInput" inputmode="numeric" maxlength="6" />
+          <label data-i18n="newPinLabel">New PIN (4–6 digits)</label>
+          <input type="password" id="newPinInput" inputmode="numeric" maxlength="6" />
+          <button class="btn-primary" onclick="submitPinChange()" data-i18n="savePinBtn">Update PIN</button>
+          <div id="pinChangeMsg"></div>
+        </div>
+      </div>
     </div>
 
-    <!-- FULL HISTORY VIEW -->
+    <!-- HISTORY & OWN AUDIT LOG VIEW -->
     <div id="historyView" class="hidden">
       <div class="card">
         <div class="row">
-          <strong>Shift History</strong>
+          <strong data-i18n="shiftHistoryTitle">Shift History</strong>
           <span class="sub" id="historyCount" style="margin:0;"></span>
         </div>
         <div id="fullHistoryList" style="margin-top:8px;">Loading...</div>
       </div>
+
+      <div class="card">
+        <strong data-i18n="myAuditTitle">My Deleted Shifts & Request History</strong>
+        <div class="sub" style="margin:4px 0 8px; font-size:0.8rem;" data-i18n="myAuditSub">Record of deleted shifts and manual/deletion request decisions</div>
+        <div id="ownAuditList"></div>
+      </div>
     </div>
 
-    <!-- MANAGER VIEW -->
+    <!-- IN-APP MESSAGE CENTER VIEW -->
+    <div id="inboxView" class="hidden">
+      <div class="card">
+        <div class="row">
+          <strong data-i18n="inboxTitle">Message Center</strong>
+          <button class="btn-ghost" style="width:auto; margin:0; padding:5px 10px;" onclick="markAllRead()" data-i18n="markAllReadBtn">Mark All Read</button>
+        </div>
+        <div id="notificationsList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- MANAGER QUICK VIEW -->
     <div id="managerView" class="hidden">
       <div class="card">
         <div class="row">
-          <strong>Payroll Summary (JST)</strong>
+          <strong data-i18n="payrollSummaryTitle">Payroll Summary (JST)</strong>
           <div style="display:flex; gap:6px;">
             <a href="manager.html" target="_blank" style="text-decoration:none; border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:8px; font-size:0.82rem; font-weight:600;">Full Sheet ↗</a>
             <button class="btn-ghost" style="width:auto; margin:0; padding:6px 10px;" onclick="loadPayroll()">Refresh</button>
@@ -195,14 +263,6 @@
           </table>
         </div>
       </div>
-
-      <div class="card">
-        <strong>Bulk Backdated Import</strong>
-        <div class="sub" style="margin-bottom:6px;">Format: <code>Name, YYYY-MM-DD, HH:MM, HH:MM, BreakMin, Note</code></div>
-        <textarea id="bulkText" rows="5" placeholder="Rae A, 2026-12-11, 11:45, 17:35, 0, Makeup shift"></textarea>
-        <button class="btn-primary" onclick="runBulkImport()">Import Shifts</button>
-        <div id="bulkMsg"></div>
-      </div>
     </div>
   </div>
 
@@ -211,21 +271,153 @@
     const SUPABASE_ANON_KEY = "sb_publishable_SZQPk5vgO3HKvr82lGTjVg_GzpzxiVR";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const I18N = {
+      en: {
+        appTitle: "English Corner Time Clock",
+        switchPin: "Switch PIN",
+        enterPin: "Enter Staff PIN",
+        continueBtn: "Continue",
+        tabClock: "Clock",
+        tabHistory: "History & Audit",
+        tabInbox: "Messages",
+        tabPayroll: "Payroll",
+        elapsedLabel: "Active shift elapsed time",
+        branchLabel: "School / Branch",
+        breakLabel: "Unpaid Break (minutes)",
+        missedPunchTitle: "Missed a Punch?",
+        manualEntryBtn: "+ Manual Entry",
+        manualSub: "Manual entries require manager approval before counting toward payroll.",
+        shiftDateLabel: "Shift Date (JST)",
+        clockInLabel: "Clock In",
+        clockOutLabel: "Clock Out",
+        reasonLabel: "Reason / Note",
+        submitApprovalBtn: "Submit for Approval",
+        last7Days: "Last 7 Days",
+        viewAll: "View All",
+        pinSettingsTitle: "Security / PIN",
+        changePinBtn: "Change My PIN",
+        currentPinLabel: "Current PIN",
+        newPinLabel: "New PIN (4–6 digits)",
+        savePinBtn: "Update PIN",
+        shiftHistoryTitle: "Shift History",
+        myAuditTitle: "My Deleted Shifts & Request History",
+        myAuditSub: "Record of deleted shifts and manual/deletion request decisions",
+        inboxTitle: "Message Center",
+        markAllReadBtn: "Mark All Read",
+        payrollSummaryTitle: "Payroll Summary (JST)",
+        clockInAction: "Clock In",
+        clockOutAction: "Clock Out",
+        clockedInStatus: "Clocked In",
+        clockedOutStatus: "Clocked Out",
+        reqDeleteBtn: "Request Delete",
+        delRequestedBadge: "Delete Requested",
+        pendingBadge: "Pending Approval",
+        rejectedBadge: "Rejected"
+      },
+      ja: {
+        appTitle: "English Corner タイムカード",
+        switchPin: "PIN切替",
+        enterPin: "スタッフPINを入力",
+        continueBtn: "ログイン",
+        tabClock: "打刻",
+        tabHistory: "履歴・監査",
+        tabInbox: "メッセージ",
+        tabPayroll: "給与集計",
+        elapsedLabel: "現在の勤務経過時間",
+        branchLabel: "校舎 / 勤務地",
+        breakLabel: "休憩時間（分）",
+        missedPunchTitle: "打刻漏れ・手入力",
+        manualEntryBtn: "+ 手入力申請",
+        manualSub: "手入力シフトはマネージャーの承認後に給与計算へ反映されます。",
+        shiftDateLabel: "勤務日 (JST)",
+        clockInLabel: "出勤時刻",
+        clockOutLabel: "退勤時刻",
+        reasonLabel: "理由 / 備考",
+        submitApprovalBtn: "承認申請を送信",
+        last7Days: "直近7日間の勤務",
+        viewAll: "すべて見る",
+        pinSettingsTitle: "セキュリティ / PIN設定",
+        changePinBtn: "PINを変更",
+        currentPinLabel: "現在のPIN",
+        newPinLabel: "新しいPIN（4〜6桁の数字）",
+        savePinBtn: "PINを更新",
+        shiftHistoryTitle: "勤務履歴",
+        myAuditTitle: "削除済みシフト・申請履歴",
+        myAuditSub: "削除されたシフトおよび承認・却下の記録",
+        inboxTitle: "メッセージセンター",
+        markAllReadBtn: "すべて既読にする",
+        payrollSummaryTitle: "給与サマリー (JST)",
+        clockInAction: "出勤する",
+        clockOutAction: "退勤する",
+        clockedInStatus: "出勤中",
+        clockedOutStatus: "退勤済",
+        reqDeleteBtn: "削除依頼",
+        delRequestedBadge: "削除申請中",
+        pendingBadge: "承認待ち",
+        rejectedBadge: "却下"
+      }
+    };
+
+    let lang = localStorage.getItem("ec_lang") || "en";
     let currentEmployee = null;
     let isClockedIn = false;
+    let activePunchStartMs = null;
+    let lastDashData = null;
+
+    function t(key) {
+      return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[lang][k]) el.textContent = I18N[lang][k];
+      });
+      document.getElementById("langBtn").textContent = lang === "en" ? "日本語" : "English";
+      if (lastDashData) renderDashboardFromState(lastDashData);
+    }
+
+    function toggleLang() {
+      lang = lang === "en" ? "ja" : "en";
+      localStorage.setItem("ec_lang", lang);
+      applyTranslations();
+    }
 
     setInterval(() => {
       document.getElementById("clockDisplay").textContent =
-        new Date().toLocaleString("en-JP", { timeZone: "Asia/Tokyo", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " JST";
+        new Date().toLocaleString(lang === "ja" ? "ja-JP" : "en-JP", {
+          timeZone: "Asia/Tokyo", weekday: "short", month: "short", day: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        }) + " JST";
+
+      if (isClockedIn && activePunchStartMs) {
+        const diffSec = Math.max(0, Math.floor((Date.now() - activePunchStartMs) / 1000));
+        const hrs = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+        const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+        const secs = String(diffSec % 60).padStart(2, "0");
+        document.getElementById("liveTimerText").textContent = `${hrs}:${mins}:${secs}`;
+      }
     }, 1000);
 
     function setDefaultManualDate() {
-      const jstToday = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
-      document.getElementById("manualDate").value = jstToday;
+      document.getElementById("manualDate").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
+    }
+
+    function saveBranchPref() {
+      const val = document.getElementById("branchSelect").value;
+      localStorage.setItem("ec_branch", val);
+      document.getElementById("manualBranch").value = val;
     }
 
     window.addEventListener("DOMContentLoaded", () => {
       setDefaultManualDate();
+      const savedBranch = localStorage.getItem("ec_branch");
+      if (savedBranch) {
+        document.getElementById("branchSelect").value = savedBranch;
+        document.getElementById("manualBranch").value = savedBranch;
+      }
+      applyTranslations();
+
       const savedPin = localStorage.getItem("ec_staff_pin");
       if (savedPin) {
         document.getElementById("pinInput").value = savedPin;
@@ -235,12 +427,31 @@
 
     function toggleManualForm() {
       const area = document.getElementById("manualFormArea");
-      const btn = document.getElementById("toggleManualBtn");
       const isHidden = area.classList.toggle("hidden");
-      btn.textContent = isHidden ? "+ Manual Entry" : "Close";
-      if (!isHidden && !document.getElementById("manualDate").value) {
-        setDefaultManualDate();
+      document.getElementById("toggleManualBtn").textContent = isHidden ? t("manualEntryBtn") : "×";
+      if (!isHidden && !document.getElementById("manualDate").value) setDefaultManualDate();
+    }
+
+    function togglePinForm() {
+      document.getElementById("pinFormArea").classList.toggle("hidden");
+    }
+
+    async function submitPinChange() {
+      const msg = document.getElementById("pinChangeMsg");
+      msg.innerHTML = "";
+      const oldPin = document.getElementById("oldPinInput").value.trim();
+      const newPin = document.getElementById("newPinInput").value.trim();
+
+      const { data, error } = await db.rpc("change_own_pin", { p_old_pin: oldPin, p_new_pin: newPin });
+      if (error || !data?.ok) {
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Failed"}</div>`;
+        return;
       }
+      localStorage.setItem("ec_staff_pin", newPin);
+      currentEmployee.pin_code = newPin;
+      document.getElementById("oldPinInput").value = "";
+      document.getElementById("newPinInput").value = "";
+      msg.innerHTML = `<div class="msg msg-ok">${lang === "ja" ? "PINを更新しました！" : "PIN updated!"}</div>`;
     }
 
     async function submitManualPunch() {
@@ -253,9 +464,10 @@
       const p_punch_out = document.getElementById("manualOut").value;
       const p_break_minutes = parseInt(document.getElementById("manualBreak").value, 10) || 0;
       const p_note = document.getElementById("manualNote").value.trim();
+      const p_branch = document.getElementById("manualBranch").value;
 
       if (!p_date || !p_punch_in || !p_punch_out) {
-        msg.innerHTML = `<div class="msg msg-err">Please enter date, clock-in, and clock-out times.</div>`;
+        msg.innerHTML = `<div class="msg msg-err">${lang === "ja" ? "日付と出退勤時刻を入力してください。" : "Please enter date, clock-in, and clock-out times."}</div>`;
         return;
       }
 
@@ -266,12 +478,13 @@
         p_punch_in,
         p_punch_out,
         p_break_minutes,
-        p_note: p_note || null
+        p_note: p_note || null,
+        p_branch
       });
       btn.disabled = false;
 
       if (error || !data?.ok) {
-        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Could not save shift."}</div>`;
+        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Error"}</div>`;
         return;
       }
 
@@ -279,12 +492,17 @@
       document.getElementById("manualOut").value = "";
       document.getElementById("manualBreak").value = "0";
       document.getElementById("manualNote").value = "";
-      msg.innerHTML = `<div class="msg msg-ok">${data.approval_status === "pending" ? "Submitted for manager approval!" : "Manual shift saved!"}</div>`;
+      msg.innerHTML = `<div class="msg msg-ok">${data.approval_status === "pending"
+        ? (lang === "ja" ? "マネージャー承認待ちとして送信しました。" : "Submitted for manager approval!")
+        : (lang === "ja" ? "保存しました。" : "Manual shift saved!")}</div>`;
       await refreshEmployeeState();
     }
 
     async function requestDeleteShift(punchId, shiftDate) {
-      const reason = prompt(`Request deletion of your shift on ${shiftDate}?\nEnter reason (e.g. Accidental test punch):`, "Accidental punch / mistake");
+      const promptText = lang === "ja"
+        ? `${shiftDate} のシフト削除を申請しますか？理由を入力してください:`
+        : `Request deletion of your shift on ${shiftDate}?\nEnter reason:`;
+      const reason = prompt(promptText, "");
       if (reason === null) return;
 
       const { data, error } = await db.rpc("request_punch_deletion", {
@@ -293,46 +511,45 @@
         p_reason: reason
       });
       if (error || !data?.ok) {
-        alert(error?.message || data?.error || "Could not submit deletion request.");
+        alert(error?.message || data?.error || "Error");
         return;
       }
       await refreshEmployeeState();
     }
 
+    async function markAllRead() {
+      await db.rpc("mark_notifications_read", { p_pin: currentEmployee.pin_code, p_notification_id: null });
+      await refreshEmployeeState();
+    }
+
     async function loginWithPin() {
       const pin = document.getElementById("pinInput").value.trim();
-      const msg = document.getElementById("loginMsg");
-      msg.innerHTML = "";
+      document.getElementById("loginMsg").innerHTML = "";
       if (!pin) return;
-
-      document.getElementById("recentHistoryList").innerHTML = `<div class="sub">Loading shifts...</div>`;
       await loadDashboardByPin(pin);
     }
 
     async function refreshEmployeeState() {
-      if (!currentEmployee?.pin_code) return;
-      await loadDashboardByPin(currentEmployee.pin_code);
+      if (currentEmployee?.pin_code) await loadDashboardByPin(currentEmployee.pin_code);
     }
 
     function renderShiftList(shifts, emptyText, allowRequestDelete) {
-      if (!shifts || !shifts.length) {
-        return `<div class="sub">${emptyText}</div>`;
-      }
+      if (!shifts || !shifts.length) return `<div class="sub">${emptyText}</div>`;
       return shifts.map(s => {
         let badge = "";
-        if (s.approval_status === "pending") badge += ` <span class="badge-pend">Pending Approval</span>`;
-        if (s.approval_status === "rejected") badge += ` <span class="badge-rej">Rejected</span>`;
-        if (s.delete_requested) badge += ` <span class="badge-rej">Delete Requested</span>`;
+        if (s.approval_status === "pending") badge += ` <span class="badge-pend">${t("pendingBadge")}</span>`;
+        if (s.approval_status === "rejected") badge += ` <span class="badge-rej">${t("rejectedBadge")}</span>`;
+        if (s.delete_requested) badge += ` <span class="badge-rej">${t("delRequestedBadge")}</span>`;
 
         const delBtn = (allowRequestDelete && !s.delete_requested)
-          ? `<button class="btn-req-del" onclick="requestDeleteShift('${s.id}', '${s.shift_date}')">Request Delete</button>`
+          ? `<button class="btn-req-del" onclick="requestDeleteShift('${s.id}', '${s.shift_date}')">${t("reqDeleteBtn")}</button>`
           : "";
 
         return `
           <div class="shift-item">
             <div class="row">
               <strong>${s.shift_date} (${s.day_of_week})${badge}</strong>
-              <span>${s.is_active_shift ? "In Progress" : s.shift_duration}</span>
+              <span>${s.is_active_shift ? (lang === "ja" ? "勤務中" : "In Progress") : s.shift_duration}</span>
             </div>
             <div class="row" style="margin-top:4px;">
               <div class="sub" style="margin:0;">
@@ -355,12 +572,16 @@
       }
 
       currentEmployee = data.employee;
+      lastDashData = data;
       localStorage.setItem("ec_staff_pin", pin);
 
       document.getElementById("loginCard").classList.add("hidden");
       document.getElementById("appArea").classList.remove("hidden");
-      document.getElementById("empName").textContent = currentEmployee.full_name;
+      renderDashboardFromState(data);
+    }
 
+    function renderDashboardFromState(data) {
+      document.getElementById("empName").textContent = currentEmployee.full_name;
       const isManager = currentEmployee.role === "manager" || currentEmployee.role === "admin";
       document.getElementById("tabManager").classList.toggle("hidden", !isManager);
 
@@ -372,36 +593,79 @@
       const badge = document.getElementById("statusBadge");
       const btn = document.getElementById("punchBtn");
       const extras = document.getElementById("clockOutExtras");
+      const branchWrap = document.getElementById("branchSelectWrap");
+      const timerBox = document.getElementById("liveTimerBox");
 
       if (isClockedIn) {
-        badge.textContent = "Clocked In (" + activeShift.punch_in_time + ")";
+        activePunchStartMs = new Date(activeShift.punch_in_iso).getTime();
+        badge.textContent = `${t("clockedInStatus")} (${activeShift.punch_in_time})`;
         badge.className = "badge badge-in";
-        btn.textContent = "Clock Out";
+        btn.textContent = t("clockOutAction");
         btn.className = "btn-out";
         extras.classList.remove("hidden");
+        branchWrap.classList.add("hidden");
+        timerBox.classList.remove("hidden");
       } else {
-        badge.textContent = "Clocked Out";
+        activePunchStartMs = null;
+        badge.textContent = t("clockedOutStatus");
         badge.className = "badge badge-out";
-        btn.textContent = "Clock In";
+        btn.textContent = t("clockInAction");
         btn.className = "btn-in";
         extras.classList.add("hidden");
+        branchWrap.classList.remove("hidden");
+        timerBox.classList.add("hidden");
       }
 
-      document.getElementById("weeklyTotalText").textContent =
-        "This week: " + (data.weekly_total || "00:00:00");
+      const wkPrefix = lang === "ja" ? "今週の合計: " : "This week: ";
+      document.getElementById("weeklyTotalText").textContent = wkPrefix + (data.weekly_total || "00:00:00");
 
       document.getElementById("recentHistoryList").innerHTML =
-        renderShiftList(recentShifts, "No shifts in the last 7 days.", false);
+        renderShiftList(recentShifts, lang === "ja" ? "直近7日間の記録はありません。" : "No shifts in the last 7 days.", false);
 
-      document.getElementById("historyCount").textContent =
-        allShifts.length + " shift" + (allShifts.length === 1 ? "" : "s");
+      document.getElementById("historyCount").textContent = allShifts.length + (lang === "ja" ? "件" : " shifts");
       document.getElementById("fullHistoryList").innerHTML =
-        renderShiftList(allShifts, "No shifts recorded yet.", true);
+        renderShiftList(allShifts, lang === "ja" ? "勤務記録がありません。" : "No shifts recorded yet.", true);
+
+      // Own Audit Logs
+      const audits = data.audit_logs || [];
+      document.getElementById("ownAuditList").innerHTML = audits.length
+        ? audits.map(a => `
+            <div class="shift-item">
+              <div class="row">
+                <strong>${a.action} · ${a.shift_summary}</strong>
+                <span class="sub" style="margin:0;">${a.created_jst}</span>
+              </div>
+              <div class="sub" style="margin:3px 0 0;">By ${a.performed_by} — ${a.reason || ""}</div>
+            </div>
+          `).join("")
+        : `<div class="sub">${lang === "ja" ? "履歴はありません。" : "No audit entries yet."}</div>`;
+
+      // In-App Message Center
+      const notes = data.notifications || [];
+      const unreadCount = notes.filter(n => !n.is_read).length;
+      const unreadEl = document.getElementById("unreadBadge");
+      unreadEl.textContent = unreadCount;
+      unreadEl.classList.toggle("hidden", unreadCount === 0);
+
+      document.getElementById("notificationsList").innerHTML = notes.length
+        ? notes.map(n => `
+            <div class="msg-item ${n.is_read ? '' : 'msg-unread'}">
+              <div class="row">
+                <strong style="font-size:0.9rem;">${lang === "ja" ? n.title_ja : n.title_en}</strong>
+                <span class="sub" style="margin:0; font-size:0.76rem;">${n.created_jst}</span>
+              </div>
+              <div class="sub" style="margin:4px 0 0; font-size:0.84rem;">${lang === "ja" ? n.body_ja : n.body_en}</div>
+            </div>
+          `).join("")
+        : `<div class="sub">${lang === "ja" ? "メッセージはありません。" : "No messages yet."}</div>`;
     }
 
     function logout() {
       localStorage.removeItem("ec_staff_pin");
       currentEmployee = null;
+      lastDashData = null;
+      isClockedIn = false;
+      activePunchStartMs = null;
       document.getElementById("pinInput").value = "";
       document.getElementById("appArea").classList.add("hidden");
       document.getElementById("loginCard").classList.remove("hidden");
@@ -416,11 +680,13 @@
 
       const breakMins = isClockedIn ? parseInt(document.getElementById("breakSelect").value, 10) : 0;
       const note = document.getElementById("noteInput").value.trim();
+      const branch = document.getElementById("branchSelect").value;
 
       const { data, error } = await db.rpc("toggle_punch_by_pin", {
         p_pin: currentEmployee.pin_code,
         p_break_minutes: breakMins,
-        p_note: note || null
+        p_note: note || null,
+        p_branch: branch
       });
 
       btn.disabled = false;
@@ -432,16 +698,20 @@
 
       document.getElementById("noteInput").value = "";
       document.getElementById("breakSelect").value = "0";
-      msg.innerHTML = `<div class="msg msg-ok">${data.action === "clock_in" ? "Clocked in!" : "Clocked out!"}</div>`;
+      msg.innerHTML = `<div class="msg msg-ok">${data.action === "clock_in"
+        ? (lang === "ja" ? "出勤を記録しました！" : "Clocked in!")
+        : (lang === "ja" ? "退勤を記録しました！" : "Clocked out!")}</div>`;
       await refreshEmployeeState();
     }
 
     function switchTab(tab) {
       document.getElementById("tabStaff").classList.toggle("active", tab === "staff");
       document.getElementById("tabHistory").classList.toggle("active", tab === "history");
+      document.getElementById("tabInbox").classList.toggle("active", tab === "inbox");
       document.getElementById("tabManager").classList.toggle("active", tab === "manager");
       document.getElementById("staffView").classList.toggle("hidden", tab !== "staff");
       document.getElementById("historyView").classList.toggle("hidden", tab !== "history");
+      document.getElementById("inboxView").classList.toggle("hidden", tab !== "inbox");
       document.getElementById("managerView").classList.toggle("hidden", tab !== "manager");
       if (tab === "manager") loadPayroll();
     }
@@ -463,36 +733,6 @@
         </tr>
       `).join("");
     }
-
-    async function runBulkImport() {
-      const raw = document.getElementById("bulkText").value.trim();
-      const msg = document.getElementById("bulkMsg");
-      if (!raw) return;
-
-      const rows = raw.split("\n").map(line => {
-        const [employee_name, date, punch_in, punch_out, break_minutes, ...noteParts] = line.split(",").map(s => s.trim());
-        return {
-          employee_name,
-          date,
-          punch_in,
-          punch_out,
-          break_minutes: parseInt(break_minutes || "0", 10) || 0,
-          note: noteParts.join(", ")
-        };
-      });
-
-      const { data, error } = await db.rpc("bulk_import_punches", {
-        p_pin: currentEmployee.pin_code,
-        p_rows: rows
-      });
-      if (error || !data?.ok) {
-        msg.innerHTML = `<div class="msg msg-err">${error?.message || data?.error || "Import failed."}</div>`;
-        return;
-      }
-      msg.innerHTML = `<div class="msg msg-ok">Inserted: ${data.inserted_count} · Errors: ${data.error_count}</div>`;
-      if (data.inserted_count > 0) document.getElementById("bulkText").value = "";
-    }
   </script>
 </body>
 </html>
-
