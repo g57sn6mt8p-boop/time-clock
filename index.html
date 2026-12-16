@@ -7,6 +7,12 @@
   <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EC Time Clock</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EC Time Clock" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -36,6 +42,7 @@
     .btn-in { background: var(--green); font-size: 1.15rem; padding: 16px; }
     .btn-out { background: var(--red); font-size: 1.15rem; padding: 16px; }
     .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; padding: 8px; }
+    .btn-req-del { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.35); color: #f87171; font-size: 0.74rem; padding: 3px 8px; border-radius: 6px; width: auto; margin: 0; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
@@ -55,12 +62,6 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 8px; }
     th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--border); }
   </style>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="EC Time Clock" />
 </head>
 <body>
   <div class="row">
@@ -282,6 +283,22 @@
       await refreshEmployeeState();
     }
 
+    async function requestDeleteShift(punchId, shiftDate) {
+      const reason = prompt(`Request deletion of your shift on ${shiftDate}?\nEnter reason (e.g. Accidental test punch):`, "Accidental punch / mistake");
+      if (reason === null) return;
+
+      const { data, error } = await db.rpc("request_punch_deletion", {
+        p_pin: currentEmployee.pin_code,
+        p_punch_id: punchId,
+        p_reason: reason
+      });
+      if (error || !data?.ok) {
+        alert(error?.message || data?.error || "Could not submit deletion request.");
+        return;
+      }
+      await refreshEmployeeState();
+    }
+
     async function loginWithPin() {
       const pin = document.getElementById("pinInput").value.trim();
       const msg = document.getElementById("loginMsg");
@@ -297,14 +314,19 @@
       await loadDashboardByPin(currentEmployee.pin_code);
     }
 
-    function renderShiftList(shifts, emptyText) {
+    function renderShiftList(shifts, emptyText, allowRequestDelete) {
       if (!shifts || !shifts.length) {
         return `<div class="sub">${emptyText}</div>`;
       }
       return shifts.map(s => {
         let badge = "";
-        if (s.approval_status === "pending") badge = ` <span class="badge-pend">Pending Approval</span>`;
-        if (s.approval_status === "rejected") badge = ` <span class="badge-rej">Rejected</span>`;
+        if (s.approval_status === "pending") badge += ` <span class="badge-pend">Pending Approval</span>`;
+        if (s.approval_status === "rejected") badge += ` <span class="badge-rej">Rejected</span>`;
+        if (s.delete_requested) badge += ` <span class="badge-rej">Delete Requested</span>`;
+
+        const delBtn = (allowRequestDelete && !s.delete_requested)
+          ? `<button class="btn-req-del" onclick="requestDeleteShift('${s.id}', '${s.shift_date}')">Request Delete</button>`
+          : "";
 
         return `
           <div class="shift-item">
@@ -312,8 +334,11 @@
               <strong>${s.shift_date} (${s.day_of_week})${badge}</strong>
               <span>${s.is_active_shift ? "In Progress" : s.shift_duration}</span>
             </div>
-            <div class="sub" style="margin:2px 0 0;">
-              ${s.punch_in_time} → ${s.punch_out_time || "Active"}${s.audit_trail ? " · " + s.audit_trail : ""}
+            <div class="row" style="margin-top:4px;">
+              <div class="sub" style="margin:0;">
+                ${s.punch_in_time} → ${s.punch_out_time || "Active"}${s.audit_trail ? " · " + s.audit_trail : ""}
+              </div>
+              ${delBtn}
             </div>
           </div>
         `;
@@ -366,12 +391,12 @@
         "This week: " + (data.weekly_total || "00:00:00");
 
       document.getElementById("recentHistoryList").innerHTML =
-        renderShiftList(recentShifts, "No shifts in the last 7 days.");
+        renderShiftList(recentShifts, "No shifts in the last 7 days.", false);
 
       document.getElementById("historyCount").textContent =
         allShifts.length + " shift" + (allShifts.length === 1 ? "" : "s");
       document.getElementById("fullHistoryList").innerHTML =
-        renderShiftList(allShifts, "No shifts recorded yet.");
+        renderShiftList(allShifts, "No shifts recorded yet.", true);
     }
 
     function logout() {
