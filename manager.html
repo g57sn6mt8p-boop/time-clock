@@ -20,12 +20,12 @@
       --green: #10b981; --red: #ef4444; --amber: #f59e0b; --blue: #3b82f6; --border: #334155;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 1240px; margin-inline: auto; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 1280px; margin-inline: auto; }
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
     h1 { font-size: 1.4rem; margin: 0; }
     .sub { color: var(--muted); font-size: 0.88rem; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-    input, button { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.95rem; }
+    input, select, button { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.92rem; }
     button { border: none; font-weight: 600; cursor: pointer; }
     .btn-primary { background: var(--blue); }
     .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
@@ -36,6 +36,7 @@
     .sheet-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
     .sheet-tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px 8px 0 0; white-space: nowrap; }
     .sheet-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .badge-count { background: var(--red); color: #fff; font-size: 0.72rem; padding: 1px 6px; border-radius: 999px; margin-left: 5px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
@@ -44,6 +45,7 @@
     .badge-rej { background: rgba(239,68,68,0.2); color: #f87171; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
     .alert-box { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.9rem; }
     .hidden { display: none !important; }
+    .msg-unread { border-left: 3px solid var(--blue); padding-left: 10px; }
 
     .prog-wrap { min-width: 190px; max-width: 260px; }
     .prog-meta { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 5px; color: var(--muted); }
@@ -58,22 +60,25 @@
 <body>
   <div class="header">
     <div>
-      <h1>English Corner — Manager Timesheet Database</h1>
+      <h1 id="mgrTitle">English Corner — Manager Timesheet Database</h1>
       <div class="sub" id="clockDisplay">Loading JST...</div>
     </div>
-    <div id="headerActions" class="hidden" style="display:flex; gap:8px;">
-      <button class="btn-ghost" onclick="loadPortal()">Refresh Data</button>
-      <button class="btn-ghost" onclick="exportCsv()">Export CSV</button>
-      <button class="btn-ghost" onclick="logout()">Lock</button>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button class="btn-ghost" id="langBtn" onclick="toggleLang()">日本語</button>
+      <div id="headerActions" class="hidden" style="display:flex; gap:8px;">
+        <button class="btn-ghost" onclick="loadPortal()" id="btnRefresh">Refresh</button>
+        <button class="btn-ghost" onclick="exportCsv()" id="btnExport">Export CSV</button>
+        <button class="btn-ghost" onclick="logout()" id="btnLock">Lock</button>
+      </div>
     </div>
   </div>
 
   <!-- LOGIN -->
   <div class="card" id="loginCard" style="max-width:400px; margin: 40px auto;">
-    <strong>Manager / Admin PIN</strong>
+    <strong id="lblPinTitle">Manager / Admin PIN</strong>
     <div style="display:flex; gap:8px; margin-top:10px;">
       <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="Enter PIN" style="flex:1;" />
-      <button class="btn-primary" onclick="unlock()">Open</button>
+      <button class="btn-primary" onclick="unlock()" id="btnOpen">Open</button>
     </div>
     <div id="loginMsg" class="sub" style="color:#f87171; margin-top:8px;"></div>
   </div>
@@ -82,10 +87,26 @@
   <div id="portalArea" class="hidden">
     <div id="openShiftAlert" class="alert-box hidden"></div>
 
+    <!-- PAY PERIOD (25TH CUT-OFF) FILTER BAR -->
+    <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+      <div>
+        <strong id="lblPayPeriod">Pay Period Filter (25th Monthly Cut-Off)</strong>
+        <div class="sub" id="activeRangeLabel">Showing: Current Pay Period (25th → 24th)</div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button class="btn-sm btn-primary" onclick="applyPayPeriodPreset('current')" id="btnCurrPeriod">Current Period (25th–24th)</button>
+        <button class="btn-sm btn-ghost" onclick="applyPayPeriodPreset('previous')" id="btnPrevPeriod">Previous Period</button>
+        <button class="btn-sm btn-ghost" onclick="applyPayPeriodPreset('all')" id="btnAllPeriod">All Recorded</button>
+        <input type="date" id="filterStartDate" onchange="onCustomDateChange()" />
+        <span>→</span>
+        <input type="date" id="filterEndDate" onchange="onCustomDateChange()" />
+      </div>
+    </div>
+
     <!-- EMPLOYEE DELETION REQUESTS QUEUE -->
     <div class="card hidden" id="deleteReqCard" style="border-color: rgba(239,68,68,0.55);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="color:#f87171;">Employee Shift Deletion Requests (<span id="delReqCount">0</span>)</strong>
+        <strong style="color:#f87171;"><span id="lblDelReqTitle">Employee Shift Deletion Requests</span> (<span id="delReqCount">0</span>)</strong>
         <span class="sub">Approve to permanently remove & log, or Keep Shift to dismiss</span>
       </div>
       <div style="overflow-x:auto;">
@@ -108,7 +129,7 @@
     <!-- PENDING MANUAL PUNCH APPROVAL QUEUE -->
     <div class="card hidden" id="pendingCard" style="border-color: rgba(245,158,11,0.5);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="color:#fbbf24;">Pending Manual Punch Approvals (<span id="pendingCount">0</span>)</strong>
+        <strong style="color:#fbbf24;"><span id="lblPendingTitle">Pending Manual Punch Approvals</span> (<span id="pendingCount">0</span>)</strong>
         <span class="sub">Unapproved entries are excluded from payroll until approved</span>
       </div>
       <div style="overflow-x:auto;">
@@ -129,25 +150,54 @@
       </div>
     </div>
 
-    <!-- SPREADSHEET-STYLE TABS -->
+    <!-- TABS -->
     <div class="sheet-tabs" id="sheetTabs"></div>
 
     <!-- OVERVIEW TAB -->
     <div class="card" id="overviewPanel">
-      <strong style="font-size:1.05rem;">Team Payroll Summary (JST)</strong>
+      <strong style="font-size:1.05rem;" id="lblOverviewTitle">Team Payroll Summary (JST)</strong>
       <div style="overflow-x:auto; margin-top:10px;">
         <table>
           <thead>
             <tr>
               <th>Employee</th>
+              <th>Pay Period Hours</th>
               <th>Current Week</th>
               <th>40h Weekly Target</th>
               <th>Previous Week</th>
-              <th>Month to Date</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody id="payrollTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MESSAGE CENTER TAB -->
+    <div class="card hidden" id="messagesPanel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="font-size:1.05rem;" id="lblMsgCenterTitle">Manager & Admin Message Center</strong>
+        <button class="btn-sm btn-ghost" onclick="markMgrRead()">Mark All Read</button>
+      </div>
+      <div id="mgrNotificationsBody"></div>
+    </div>
+
+    <!-- FULL AUDIT LOG TAB -->
+    <div class="card hidden" id="auditPanel">
+      <strong style="font-size:1.05rem;" id="lblAuditTitle">Complete Audit Log (All Staff Deletions & Request Decisions)</strong>
+      <div style="overflow-x:auto; margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp (JST)</th>
+              <th>Action</th>
+              <th>Employee</th>
+              <th>Shift</th>
+              <th>Performed By</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="mgrAuditBody"></tbody>
         </table>
       </div>
     </div>
@@ -160,7 +210,10 @@
           <div class="sub" id="sheetEmpEmail"></div>
         </div>
         <div id="sheetEmpProgress" style="min-width:240px; flex:1; max-width:320px;"></div>
-        <span class="sub" id="sheetShiftCount"></span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn-sm btn-ghost" onclick="resetSelectedEmployeePin()">Reset Employee PIN</button>
+          <span class="sub" id="sheetShiftCount"></span>
+        </div>
       </div>
       <div style="overflow-x:auto;">
         <table>
@@ -168,6 +221,7 @@
             <tr>
               <th>Date</th>
               <th>Day</th>
+              <th>Branch</th>
               <th>Clock In</th>
               <th>Clock Out</th>
               <th>Break</th>
@@ -189,16 +243,107 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const WEEKLY_TARGET_HOURS = 40;
 
+    let lang = localStorage.getItem("ec_lang") || "en";
     let managerPin = null;
-    let portalData = { payroll: [], pending_approvals: [], delete_requests: [], employees: [] };
+    let portalData = { payroll: [], pending_approvals: [], delete_requests: [], notifications: [], audit_logs: [], employees: [] };
     let activeTabKey = "overview";
+    let filterStart = "";
+    let filterEnd = "";
+
+    function applyMgrLang() {
+      document.getElementById("langBtn").textContent = lang === "en" ? "日本語" : "English";
+      document.getElementById("mgrTitle").textContent = lang === "ja"
+        ? "English Corner — マネージャー勤怠管理データベース"
+        : "English Corner — Manager Timesheet Database";
+      document.getElementById("lblPayPeriod").textContent = lang === "ja"
+        ? "給与締め日フィルター（毎月25日締め）"
+        : "Pay Period Filter (25th Monthly Cut-Off)";
+    }
+
+    function toggleLang() {
+      lang = lang === "en" ? "ja" : "en";
+      localStorage.setItem("ec_lang", lang);
+      applyMgrLang();
+      if (managerPin) {
+        renderMessages();
+        renderTabs();
+        renderOverview();
+      }
+    }
 
     setInterval(() => {
       document.getElementById("clockDisplay").textContent =
-        new Date().toLocaleString("en-JP", { timeZone: "Asia/Tokyo", weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " JST";
+        new Date().toLocaleString(lang === "ja" ? "ja-JP" : "en-JP", {
+          timeZone: "Asia/Tokyo", weekday: "short", year: "numeric", month: "short", day: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        }) + " JST";
     }, 1000);
 
+    function compute25thPeriod(offsetMonths) {
+      // Returns [YYYY-MM-25, YYYY-MM-24] in JST
+      const jstNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Tokyo" }));
+      let y = jstNow.getFullYear();
+      let m = jstNow.getMonth(); // 0-indexed
+      const d = jstNow.getDate();
+
+      // If today is before the 25th, current pay period started on the 25th of last month
+      if (d < 25) m -= 1;
+      m += offsetMonths;
+
+      const start = new Date(y, m, 25);
+      const end = new Date(y, m + 1, 24);
+      const fmt = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      return [fmt(start), fmt(end)];
+    }
+
+    function applyPayPeriodPreset(preset) {
+      if (preset === "current") {
+        [filterStart, filterEnd] = compute25thPeriod(0);
+      } else if (preset === "previous") {
+        [filterStart, filterEnd] = compute25thPeriod(-1);
+      } else {
+        filterStart = "";
+        filterEnd = "";
+      }
+      document.getElementById("filterStartDate").value = filterStart;
+      document.getElementById("filterEndDate").value = filterEnd;
+      updatePeriodLabel();
+      renderOverview();
+      if (typeof activeTabKey === "number") renderEmployeeSheet(portalData.employees[activeTabKey]);
+    }
+
+    function onCustomDateChange() {
+      filterStart = document.getElementById("filterStartDate").value;
+      filterEnd = document.getElementById("filterEndDate").value;
+      updatePeriodLabel();
+      renderOverview();
+      if (typeof activeTabKey === "number") renderEmployeeSheet(portalData.employees[activeTabKey]);
+    }
+
+    function updatePeriodLabel() {
+      const lbl = document.getElementById("activeRangeLabel");
+      if (!filterStart && !filterEnd) {
+        lbl.textContent = lang === "ja" ? "表示期間: 全期間" : "Showing: All Recorded Shifts";
+      } else {
+        lbl.textContent = `${lang === "ja" ? "対象期間" : "Pay Period"}: ${filterStart || "..."} → ${filterEnd || "..."}`;
+      }
+    }
+
+    function shiftMatchesPeriod(shiftDate) {
+      if (filterStart && shiftDate < filterStart) return false;
+      if (filterEnd && shiftDate > filterEnd) return false;
+      return true;
+    }
+
+    function formatMinsToHHMM(totalMins) {
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
+      applyMgrLang();
+      applyPayPeriodPreset("current");
       const saved = sessionStorage.getItem("ec_mgr_pin");
       if (saved) {
         document.getElementById("pinInput").value = saved;
@@ -268,11 +413,10 @@
 
       renderDeleteRequests();
       renderPendingQueue();
+      renderMessages();
+      renderAuditLog();
       renderTabs();
-      renderOverview();
-      if (activeTabKey !== "overview" && portalData.employees[activeTabKey]) {
-        selectTab(activeTabKey);
-      }
+      selectTab(activeTabKey);
     }
 
     function renderDeleteRequests() {
@@ -302,12 +446,9 @@
     }
 
     async function dismissDelete(punchId) {
-      const { data, error } = await db.rpc("dismiss_delete_request", {
-        p_pin: managerPin,
-        p_punch_id: punchId
-      });
+      const { data, error } = await db.rpc("dismiss_delete_request", { p_pin: managerPin, p_punch_id: punchId });
       if (error || !data?.ok) {
-        alert(error?.message || data?.error || "Could not dismiss request.");
+        alert(error?.message || data?.error || "Error");
         return;
       }
       await loadPortal();
@@ -342,13 +483,9 @@
     }
 
     async function reviewPunch(punchId, decision) {
-      const { data, error } = await db.rpc("review_manual_punch", {
-        p_pin: managerPin,
-        p_punch_id: punchId,
-        p_decision: decision
-      });
+      const { data, error } = await db.rpc("review_manual_punch", { p_pin: managerPin, p_punch_id: punchId, p_decision: decision });
       if (error || !data?.ok) {
-        alert(error?.message || data?.error || "Could not update approval status.");
+        alert(error?.message || data?.error || "Error");
         return;
       }
       await loadPortal();
@@ -357,46 +494,111 @@
     async function deleteShift(punchId, empName, shiftDate, skipPrompt) {
       let reason = "";
       if (!skipPrompt) {
-        const input = prompt(`Permanently delete ${empName}'s shift on ${shiftDate}?\nOptional reason (logged in audit trail):`, "Test / Mistake entry");
+        const input = prompt(`Permanently delete ${empName}'s shift on ${shiftDate}?\nReason (notifies employee & logged in audit):`, "Test / Mistake entry");
         if (input === null) return;
         reason = input;
       } else {
         if (!confirm(`Permanently delete ${empName}'s shift on ${shiftDate}?`)) return;
       }
 
-      const { data, error } = await db.rpc("delete_punch_by_manager", {
-        p_pin: managerPin,
-        p_punch_id: punchId,
-        p_reason: reason || null
-      });
+      const { data, error } = await db.rpc("delete_punch_by_manager", { p_pin: managerPin, p_punch_id: punchId, p_reason: reason || null });
       if (error || !data?.ok) {
-        alert(error?.message || data?.error || "Could not delete shift.");
+        alert(error?.message || data?.error || "Error");
         return;
       }
       await loadPortal();
     }
 
+    async function resetSelectedEmployeePin() {
+      if (typeof activeTabKey !== "number") return;
+      const emp = portalData.employees[activeTabKey];
+      const newPin = prompt(`Set a new 4–6 digit PIN for ${emp.full_name}:`);
+      if (!newPin) return;
+
+      const { data, error } = await db.rpc("admin_reset_employee_pin", {
+        p_admin_pin: managerPin,
+        p_target_employee_id: emp.id,
+        p_new_pin: newPin.trim()
+      });
+      if (error || !data?.ok) {
+        alert(error?.message || data?.error || "Could not reset PIN.");
+        return;
+      }
+      alert(`PIN for ${emp.full_name} updated to ${newPin.trim()}.`);
+    }
+
+    async function markMgrRead() {
+      await db.rpc("mark_notifications_read", { p_pin: managerPin, p_notification_id: null });
+      await loadPortal();
+    }
+
+    function renderMessages() {
+      const notes = portalData.notifications || [];
+      document.getElementById("mgrNotificationsBody").innerHTML = notes.length
+        ? notes.map(n => `
+            <div class="${n.is_read ? '' : 'msg-unread'}" style="padding:10px 0; border-bottom:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between;">
+                <strong>${lang === "ja" ? n.title_ja : n.title_en}</strong>
+                <span class="sub">${n.created_jst}</span>
+              </div>
+              <div class="sub" style="margin-top:4px;">${lang === "ja" ? n.body_ja : n.body_en}</div>
+            </div>
+          `).join("")
+        : `<div class="sub">No messages yet.</div>`;
+    }
+
+    function renderAuditLog() {
+      const logs = portalData.audit_logs || [];
+      document.getElementById("mgrAuditBody").innerHTML = logs.length
+        ? logs.map(a => `
+            <tr>
+              <td class="sub">${a.created_jst}</td>
+              <td><strong>${a.action}</strong></td>
+              <td>${a.employee_name}</td>
+              <td>${a.shift_summary}</td>
+              <td>${a.performed_by}</td>
+              <td class="sub">${a.reason || "—"}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6" class="sub">No audit log entries yet.</td></tr>`;
+    }
+
     function renderTabs() {
+      const unread = (portalData.notifications || []).filter(n => !n.is_read).length;
+      const badgeHtml = unread > 0 ? `<span class="badge-count">${unread}</span>` : "";
+
       const tabsEl = document.getElementById("sheetTabs");
       const empTabs = portalData.employees.map((e, idx) =>
         `<button class="sheet-tab" id="tab_emp_${idx}" onclick="selectTab(${idx})">${e.full_name}</button>`
       ).join("");
 
       tabsEl.innerHTML =
-        `<button class="sheet-tab ${activeTabKey === 'overview' ? 'active' : ''}" id="tab_overview" onclick="selectTab('overview')">Overview (All Staff)</button>` +
+        `<button class="sheet-tab" id="tab_overview" onclick="selectTab('overview')">Overview (All Staff)</button>` +
+        `<button class="sheet-tab" id="tab_messages" onclick="selectTab('messages')">Messages${badgeHtml}</button>` +
+        `<button class="sheet-tab" id="tab_audit" onclick="selectTab('audit')">Audit Log</button>` +
         empTabs;
     }
 
     function selectTab(key) {
       activeTabKey = key;
       document.querySelectorAll(".sheet-tab").forEach(b => b.classList.remove("active"));
+      document.getElementById("overviewPanel").classList.add("hidden");
+      document.getElementById("messagesPanel").classList.add("hidden");
+      document.getElementById("auditPanel").classList.add("hidden");
+      document.getElementById("employeePanel").classList.add("hidden");
+
       if (key === "overview") {
-        document.getElementById("tab_overview").classList.add("active");
+        document.getElementById("tab_overview")?.classList.add("active");
         document.getElementById("overviewPanel").classList.remove("hidden");
-        document.getElementById("employeePanel").classList.add("hidden");
-      } else {
-        document.getElementById("tab_emp_" + key).classList.add("active");
-        document.getElementById("overviewPanel").classList.add("hidden");
+        renderOverview();
+      } else if (key === "messages") {
+        document.getElementById("tab_messages")?.classList.add("active");
+        document.getElementById("messagesPanel").classList.remove("hidden");
+      } else if (key === "audit") {
+        document.getElementById("tab_audit")?.classList.add("active");
+        document.getElementById("auditPanel").classList.remove("hidden");
+      } else if (portalData.employees[key]) {
+        document.getElementById("tab_emp_" + key)?.classList.add("active");
         document.getElementById("employeePanel").classList.remove("hidden");
         renderEmployeeSheet(portalData.employees[key]);
       }
@@ -423,13 +625,22 @@
           .map(e => e.full_name)
       );
 
+      // Compute custom 25th-to-24th pay period totals per employee from approved shifts
+      const periodMinsByEmp = {};
+      portalData.employees.forEach(emp => {
+        const total = (emp.shifts || [])
+          .filter(s => s.approval_status === "approved" && shiftMatchesPeriod(s.shift_date))
+          .reduce((acc, s) => acc + (s.net_minutes || 0), 0);
+        periodMinsByEmp[emp.full_name] = formatMinsToHHMM(total);
+      });
+
       document.getElementById("payrollTableBody").innerHTML = (portalData.payroll || []).map(r => `
         <tr>
           <td><strong>${r.employee_name}</strong></td>
+          <td><strong>${periodMinsByEmp[r.employee_name] || "00:00"}</strong></td>
           <td>${r.current_week}</td>
           <td>${renderProgressBar(r.current_week)}</td>
           <td>${r.previous_week}</td>
-          <td>${r.month_to_date}</td>
           <td>${openSet.has(r.employee_name) ? '<span class="badge-open">Clocked In</span>' : '<span class="sub">Clocked Out</span>'}</td>
         </tr>
       `).join("");
@@ -442,8 +653,8 @@
       const payrollRow = (portalData.payroll || []).find(r => r.employee_name === emp.full_name);
       document.getElementById("sheetEmpProgress").innerHTML = renderProgressBar(payrollRow ? payrollRow.current_week : "00:00");
 
-      const shifts = emp.shifts || [];
-      document.getElementById("sheetShiftCount").textContent = shifts.length + " recorded shifts";
+      const shifts = (emp.shifts || []).filter(s => shiftMatchesPeriod(s.shift_date));
+      document.getElementById("sheetShiftCount").textContent = shifts.length + " shifts in selected period";
 
       document.getElementById("employeeShiftsBody").innerHTML = shifts.map(s => {
         let statusBadge = '<span class="sub">Approved</span>';
@@ -455,6 +666,7 @@
           <tr>
             <td><strong>${s.shift_date}</strong></td>
             <td>${s.day_of_week}</td>
+            <td>${s.branch || "—"}</td>
             <td>${s.punch_in_time}</td>
             <td>${s.punch_out_time || '<span class="badge-open">Open</span>'}</td>
             <td>${s.break_minutes} min</td>
@@ -471,21 +683,24 @@
     }
 
     function exportCsv() {
-      const lines = ["Employee,Date,Day,Clock In,Clock Out,Break Min,Duration,Status,Note"];
+      const lines = ["Employee,Date,Day,Branch,Clock In,Clock Out,Break Min,Duration,Status,Note"];
       portalData.employees.forEach(emp => {
-        (emp.shifts || []).forEach(s => {
-          lines.push([
-            `"${emp.full_name}"`, s.shift_date, s.day_of_week,
-            s.punch_in_time, s.punch_out_time || "OPEN",
-            s.break_minutes, s.shift_duration, s.approval_status,
-            `"${(s.note || "").replace(/"/g, '""')}"`
-          ].join(","));
-        });
+        (emp.shifts || [])
+          .filter(s => shiftMatchesPeriod(s.shift_date))
+          .forEach(s => {
+            lines.push([
+              `"${emp.full_name}"`, s.shift_date, s.day_of_week, `"${s.branch || ""}"`,
+              s.punch_in_time, s.punch_out_time || "OPEN",
+              s.break_minutes, s.shift_duration, s.approval_status,
+              `"${(s.note || "").replace(/"/g, '""')}"`
+            ].join(","));
+          });
       });
+      const suffix = (filterStart || filterEnd) ? `${filterStart || "start"}_to_${filterEnd || "end"}` : new Date().toISOString().slice(0, 10);
       const blob = new Blob([lines.join("\n")], { type: "text/csv" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `EC_Timesheets_${new Date().toISOString().slice(0,10)}.csv`;
+      a.download = `EC_Payroll_${suffix}.csv`;
       a.click();
     }
 
