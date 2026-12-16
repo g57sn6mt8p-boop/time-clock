@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EC Time Clock — Manager Portal</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EC Manager" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -11,7 +20,7 @@
       --green: #10b981; --red: #ef4444; --amber: #f59e0b; --blue: #3b82f6; --border: #334155;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 1180px; margin-inline: auto; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; max-width: 1240px; margin-inline: auto; }
     .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
     h1 { font-size: 1.4rem; margin: 0; }
     .sub { color: var(--muted); font-size: 0.88rem; }
@@ -20,6 +29,10 @@
     button { border: none; font-weight: 600; cursor: pointer; }
     .btn-primary { background: var(--blue); }
     .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
+    .btn-approve { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+    .btn-reject { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+    .btn-del { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
     .sheet-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
     .sheet-tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 14px; border-radius: 8px 8px 0 0; white-space: nowrap; }
     .sheet-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
@@ -28,10 +41,10 @@
     th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
     tr:hover td { background: rgba(255,255,255,0.02); }
     .badge-open { background: rgba(245,158,11,0.2); color: var(--amber); padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .badge-rej { background: rgba(239,68,68,0.2); color: #f87171; padding: 3px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
     .alert-box { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.4); color: #fcd34d; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 0.9rem; }
     .hidden { display: none !important; }
 
-    /* 40-Hour Weekly Progress Bar */
     .prog-wrap { min-width: 190px; max-width: 260px; }
     .prog-meta { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 5px; color: var(--muted); }
     .prog-meta strong { color: var(--text); font-weight: 600; }
@@ -68,6 +81,53 @@
   <!-- PORTAL -->
   <div id="portalArea" class="hidden">
     <div id="openShiftAlert" class="alert-box hidden"></div>
+
+    <!-- EMPLOYEE DELETION REQUESTS QUEUE -->
+    <div class="card hidden" id="deleteReqCard" style="border-color: rgba(239,68,68,0.55);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="color:#f87171;">Employee Shift Deletion Requests (<span id="delReqCount">0</span>)</strong>
+        <span class="sub">Approve to permanently remove & log, or Keep Shift to dismiss</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Date</th>
+              <th>In → Out</th>
+              <th>Duration</th>
+              <th>Employee Reason</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="deleteReqBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PENDING MANUAL PUNCH APPROVAL QUEUE -->
+    <div class="card hidden" id="pendingCard" style="border-color: rgba(245,158,11,0.5);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="color:#fbbf24;">Pending Manual Punch Approvals (<span id="pendingCount">0</span>)</strong>
+        <span class="sub">Unapproved entries are excluded from payroll until approved</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Date</th>
+              <th>In → Out</th>
+              <th>Break</th>
+              <th>Duration</th>
+              <th>Reason / Note</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="pendingTableBody"></tbody>
+        </table>
+      </div>
+    </div>
 
     <!-- SPREADSHEET-STYLE TABS -->
     <div class="sheet-tabs" id="sheetTabs"></div>
@@ -112,7 +172,9 @@
               <th>Clock Out</th>
               <th>Break</th>
               <th>Net Duration</th>
+              <th>Status</th>
               <th>Notes / Audit</th>
+              <th>Manage</th>
             </tr>
           </thead>
           <tbody id="employeeShiftsBody"></tbody>
@@ -128,7 +190,8 @@
     const WEEKLY_TARGET_HOURS = 40;
 
     let managerPin = null;
-    let portalData = { payroll: [], employees: [] };
+    let portalData = { payroll: [], pending_approvals: [], delete_requests: [], employees: [] };
+    let activeTabKey = "overview";
 
     setInterval(() => {
       document.getElementById("clockDisplay").textContent =
@@ -203,8 +266,114 @@
       document.getElementById("portalArea").classList.remove("hidden");
       document.getElementById("headerActions").classList.remove("hidden");
 
+      renderDeleteRequests();
+      renderPendingQueue();
       renderTabs();
       renderOverview();
+      if (activeTabKey !== "overview" && portalData.employees[activeTabKey]) {
+        selectTab(activeTabKey);
+      }
+    }
+
+    function renderDeleteRequests() {
+      const list = portalData.delete_requests || [];
+      const card = document.getElementById("deleteReqCard");
+      document.getElementById("delReqCount").textContent = list.length;
+
+      if (!list.length) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      card.classList.remove("hidden");
+      document.getElementById("deleteReqBody").innerHTML = list.map(r => `
+        <tr>
+          <td><strong>${r.employee_name}</strong></td>
+          <td>${r.shift_date} (${r.day_of_week})</td>
+          <td>${r.punch_in_time} → ${r.punch_out_time || "OPEN"}</td>
+          <td><strong>${r.shift_duration}</strong></td>
+          <td class="sub">${r.delete_reason || "—"}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-sm btn-del" onclick="deleteShift('${r.id}', '${r.employee_name}', '${r.shift_date}', true)">Approve Delete</button>
+            <button class="btn-sm btn-ghost" onclick="dismissDelete('${r.id}')">Keep Shift</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function dismissDelete(punchId) {
+      const { data, error } = await db.rpc("dismiss_delete_request", {
+        p_pin: managerPin,
+        p_punch_id: punchId
+      });
+      if (error || !data?.ok) {
+        alert(error?.message || data?.error || "Could not dismiss request.");
+        return;
+      }
+      await loadPortal();
+    }
+
+    function renderPendingQueue() {
+      const list = portalData.pending_approvals || [];
+      const card = document.getElementById("pendingCard");
+      document.getElementById("pendingCount").textContent = list.length;
+
+      if (!list.length) {
+        card.classList.add("hidden");
+        return;
+      }
+
+      card.classList.remove("hidden");
+      document.getElementById("pendingTableBody").innerHTML = list.map(p => `
+        <tr>
+          <td><strong>${p.employee_name}</strong></td>
+          <td>${p.shift_date} (${p.day_of_week})</td>
+          <td>${p.punch_in_time} → ${p.punch_out_time || "OPEN"}</td>
+          <td>${p.break_minutes} min</td>
+          <td><strong>${p.shift_duration}</strong></td>
+          <td class="sub">${p.note || "—"}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-sm btn-approve" onclick="reviewPunch('${p.id}', 'approved')">Approve</button>
+            <button class="btn-sm btn-reject" onclick="reviewPunch('${p.id}', 'rejected')">Reject</button>
+            <button class="btn-sm btn-del" onclick="deleteShift('${p.id}', '${p.employee_name}', '${p.shift_date}', false)">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function reviewPunch(punchId, decision) {
+      const { data, error } = await db.rpc("review_manual_punch", {
+        p_pin: managerPin,
+        p_punch_id: punchId,
+        p_decision: decision
+      });
+      if (error || !data?.ok) {
+        alert(error?.message || data?.error || "Could not update approval status.");
+        return;
+      }
+      await loadPortal();
+    }
+
+    async function deleteShift(punchId, empName, shiftDate, skipPrompt) {
+      let reason = "";
+      if (!skipPrompt) {
+        const input = prompt(`Permanently delete ${empName}'s shift on ${shiftDate}?\nOptional reason (logged in audit trail):`, "Test / Mistake entry");
+        if (input === null) return;
+        reason = input;
+      } else {
+        if (!confirm(`Permanently delete ${empName}'s shift on ${shiftDate}?`)) return;
+      }
+
+      const { data, error } = await db.rpc("delete_punch_by_manager", {
+        p_pin: managerPin,
+        p_punch_id: punchId,
+        p_reason: reason || null
+      });
+      if (error || !data?.ok) {
+        alert(error?.message || data?.error || "Could not delete shift.");
+        return;
+      }
+      await loadPortal();
     }
 
     function renderTabs() {
@@ -214,11 +383,12 @@
       ).join("");
 
       tabsEl.innerHTML =
-        `<button class="sheet-tab active" id="tab_overview" onclick="selectTab('overview')">Overview (All Staff)</button>` +
+        `<button class="sheet-tab ${activeTabKey === 'overview' ? 'active' : ''}" id="tab_overview" onclick="selectTab('overview')">Overview (All Staff)</button>` +
         empTabs;
     }
 
     function selectTab(key) {
+      activeTabKey = key;
       document.querySelectorAll(".sheet-tab").forEach(b => b.classList.remove("active"));
       if (key === "overview") {
         document.getElementById("tab_overview").classList.add("active");
@@ -275,27 +445,40 @@
       const shifts = emp.shifts || [];
       document.getElementById("sheetShiftCount").textContent = shifts.length + " recorded shifts";
 
-      document.getElementById("employeeShiftsBody").innerHTML = shifts.map(s => `
-        <tr>
-          <td><strong>${s.shift_date}</strong></td>
-          <td>${s.day_of_week}</td>
-          <td>${s.punch_in_time}</td>
-          <td>${s.punch_out_time || '<span class="badge-open">Open</span>'}</td>
-          <td>${s.break_minutes} min</td>
-          <td><strong>${s.shift_duration}</strong></td>
-          <td class="sub">${s.note || "—"}</td>
-        </tr>
-      `).join("");
+      document.getElementById("employeeShiftsBody").innerHTML = shifts.map(s => {
+        let statusBadge = '<span class="sub">Approved</span>';
+        if (s.approval_status === "pending") statusBadge = '<span class="badge-open">Pending</span>';
+        if (s.approval_status === "rejected") statusBadge = '<span class="badge-rej">Rejected</span>';
+        if (s.delete_requested) statusBadge += ' <span class="badge-rej">Delete Req</span>';
+
+        return `
+          <tr>
+            <td><strong>${s.shift_date}</strong></td>
+            <td>${s.day_of_week}</td>
+            <td>${s.punch_in_time}</td>
+            <td>${s.punch_out_time || '<span class="badge-open">Open</span>'}</td>
+            <td>${s.break_minutes} min</td>
+            <td><strong>${s.shift_duration}</strong></td>
+            <td>${statusBadge}</td>
+            <td class="sub">${s.note || "—"}</td>
+            <td style="white-space:nowrap;">
+              ${s.approval_status === "pending" ? `<button class="btn-sm btn-approve" onclick="reviewPunch('${s.id}', 'approved')">Approve</button> ` : ""}
+              <button class="btn-sm btn-del" onclick="deleteShift('${s.id}', '${emp.full_name}', '${s.shift_date}', false)">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     function exportCsv() {
-      const lines = ["Employee,Date,Day,Clock In,Clock Out,Break Min,Duration,Note"];
+      const lines = ["Employee,Date,Day,Clock In,Clock Out,Break Min,Duration,Status,Note"];
       portalData.employees.forEach(emp => {
         (emp.shifts || []).forEach(s => {
           lines.push([
             `"${emp.full_name}"`, s.shift_date, s.day_of_week,
             s.punch_in_time, s.punch_out_time || "OPEN",
-            s.break_minutes, s.shift_duration, `"${(s.note || "").replace(/"/g, '""')}"`
+            s.break_minutes, s.shift_duration, s.approval_status,
+            `"${(s.note || "").replace(/"/g, '""')}"`
           ].join(","));
         });
       });
